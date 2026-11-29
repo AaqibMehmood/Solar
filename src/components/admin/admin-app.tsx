@@ -41,6 +41,7 @@ type Product = {
   lowStock: number;
   alt: string;
   image: string;
+  gallery?: string[];
 };
 
 type CatalogBrand = {
@@ -86,6 +87,8 @@ const emptyProduct: Partial<Product> = {
   stock: 0,
   lowStock: 5,
   alt: "",
+  image: "/mora-circuit/mora-aes-125-dc.webp",
+  gallery: [],
 };
 
 const navItems = [
@@ -1611,6 +1614,55 @@ export function AdminApp() {
                   />
                   Show price
                 </label>
+              </section>
+              <section className="space-y-4 border-t pt-6">
+                <div>
+                  <h3 className="font-semibold">Product images</h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Add up to three image URLs or public paths. Image 1 is the main image.
+                  </p>
+                </div>
+                <label className="block text-sm font-medium">
+                  Image 1 (Main)
+                  <input
+                    type="text"
+                    value={editor.image || ""}
+                    onChange={(event) =>
+                      setEditor({
+                        ...editor,
+                        image: event.target.value,
+                        alt: editor.alt || editor.name || "Reinvent Energies product",
+                      })
+                    }
+                    placeholder="/mora-circuit/mora-aes-125-dc.webp"
+                    className="mt-2 h-11 w-full rounded-lg border px-3"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditor({ ...editor, image: "/mora-circuit/mora-aes-125-dc.webp" })
+                  }
+                  className="h-9 rounded-lg border px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Use Mora AES 125 DC default image
+                </button>
+                {[0, 1].map((galleryIndex) => (
+                  <label key={galleryIndex} className="block text-sm font-medium">
+                    Image {galleryIndex + 2}
+                    <input
+                      type="text"
+                      value={editor.gallery?.[galleryIndex] || ""}
+                      onChange={(event) => {
+                        const gallery = [...(editor.gallery ?? [])];
+                        gallery[galleryIndex] = event.target.value;
+                        setEditor({ ...editor, gallery });
+                      }}
+                      placeholder="Optional image URL or public path"
+                      className="mt-2 h-11 w-full rounded-lg border px-3"
+                    />
+                  </label>
+                ))}
               </section>
               <section className="border-t pt-6">
                 <h3 className="font-semibold">Specifications</h3>

@@ -294,6 +294,7 @@ export function ProductsPageContent({
                   ...record,
                   image: record.image || existing.image,
                   alt: record.alt || existing.alt,
+                  gallery: record.gallery?.length ? record.gallery : existing.gallery,
                 }
               : record;
           }),

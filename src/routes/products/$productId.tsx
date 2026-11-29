@@ -54,7 +54,14 @@ function ProductDetailsPage() {
         }
         const existing = products.find((entry) => entry.id === productId);
         setLiveProduct(
-          existing ? { ...existing, ...record, image: record.image || existing.image } : record,
+          existing
+            ? {
+                ...existing,
+                ...record,
+                image: record.image || existing.image,
+                gallery: record.gallery?.length ? record.gallery : existing.gallery,
+              }
+            : record,
         );
       })
       .catch(() => setLiveProduct(products.find((entry) => entry.id === productId)));
@@ -97,7 +104,10 @@ function ProductDetailsPage() {
     publicCatalog?.categories.find((entry) => entry.id === product.categoryId)?.label ||
     getProductCategoryLabel(product.categoryId);
   const primaryImage = getProductPageImage(product.id, product.image);
-  const gallery = [primaryImage, ...(product.gallery ?? [])];
+  const gallery = [...new Set([primaryImage, ...(product.gallery ?? [])].filter(Boolean))].slice(
+    0,
+    3,
+  );
   const activeImage = gallery[selectedImage] ?? primaryImage;
 
   return (
