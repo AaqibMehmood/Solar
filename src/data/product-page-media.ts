@@ -1,3 +1,4 @@
+import { products } from "@/data/site";
 import chintSinglePoleBreaker from "@/assets/chint/WhatsApp Image 2026-11-04 at 9.26.22 AM (1).jpeg";
 import chintFourPoleBreaker from "@/assets/chint/WhatsApp Image 2026-11-04 at 9.26.25 AM.jpeg";
 import chintDcBreaker20a from "@/assets/chint/WhatsApp Image 2026-11-04 at 9.26.23 AM (1).jpeg";
@@ -8,6 +9,10 @@ const productPageImageOverrides: Record<string, string> = {
   "chint-nxb-63-c63-four-pole": chintFourPoleBreaker,
 };
 
+const catalogImages = new Map(products.map((product) => [product.id, product.image]));
+
 export function getProductPageImage(productId: string, fallback: string) {
-  return productPageImageOverrides[productId] ?? fallback;
+  const override = productPageImageOverrides[productId];
+  if (override && fallback === catalogImages.get(productId)) return override;
+  return fallback;
 }
