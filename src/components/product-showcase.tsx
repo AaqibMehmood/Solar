@@ -218,10 +218,7 @@ export function ProductShowcase({
           <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-3xl border border-border bg-background p-0 text-foreground sm:w-[calc(100%-3rem)]">
             <div className="grid sm:grid-cols-2">
               <div className="aspect-square overflow-hidden sm:aspect-auto sm:min-h-[28rem]">
-                <ProductImage
-                  product={selectedProduct}
-                  className="object-cover"
-                />
+                <ProductImage product={selectedProduct} className="object-cover" />
               </div>
               <div className="p-6 sm:p-8">
                 <DialogHeader className="pr-8 text-left">
