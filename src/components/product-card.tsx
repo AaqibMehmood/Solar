@@ -12,10 +12,7 @@ export function ProductCard({ product, onView, onAdd }: Props) {
     <article className="glass group flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-background shadow-sm transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1 hover:border-primary/35 hover:shadow-[var(--shadow-elegant)]">
       <div className="relative aspect-[4/3] overflow-hidden border-b border-border/60 bg-card/50 p-3 sm:p-4">
         <img
-          src=src={
-  product.sku === "AR-000082" || product.model === "AES-125-DC"
-    ? "/mora-circuit/mora-aes-125-dc.webp"
-    : product.image || "/mora-circuit/mora-aes-125-dc.webp"
+          src=src={src={product.image || "/mora-circuit/mora-aes-125-dc.webp"}"
 }
           alt={product.alt}
           width={1008}
