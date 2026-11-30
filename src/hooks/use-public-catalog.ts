@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { products as imageFallbackProducts, type Product } from "@/data/site";
 import type { AdminProduct } from "@/lib/admin-store";
-import { supabase } from "@/lib/supabase";
 
 export type PublicSettings = {
   companyName: string;
@@ -97,28 +96,8 @@ export function usePublicCatalog() {
     };
 
     void loadCatalog();
-    const channel = supabase?.channel("public-catalog-changes");
-    if (supabase && channel) {
-      channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "products" },
-        loadCatalog,
-      );
-      channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "categories" },
-        loadCatalog,
-      );
-      channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "site_settings" },
-        loadCatalog,
-      );
-      channel.subscribe();
-    }
     return () => {
       active = false;
-      if (supabase && channel) void supabase.removeChannel(channel);
     };
   }, []);
 
