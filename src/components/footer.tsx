@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { Facebook, Instagram } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 import { company, navigation, products } from "@/data/site";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
+import { SocialLinks } from "@/components/social-links";
 
 const footerLinkClass =
   "inline-flex w-fit text-sm text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:text-foreground";
@@ -50,26 +50,10 @@ export function Footer() {
           >
             Talk to our team <span aria-hidden="true">→</span>
           </Link>
-          <div className="mt-6 flex items-center gap-2">
-            <a
-              href={settings?.facebook || "https://www.facebook.com/profile.php?id=61571068754603"}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Reinvent Energies on Facebook"
-              className="grid h-10 w-10 place-items-center rounded-full border border-border text-muted-foreground transition-colors duration-200 hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <Facebook className="h-[18px] w-[18px]" aria-hidden="true" />
-            </a>
-            <a
-              href={settings?.instagram || "https://www.instagram.com/reinventenergies1"}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Reinvent Energies on Instagram"
-              className="grid h-10 w-10 place-items-center rounded-full border border-border text-muted-foreground transition-colors duration-200 hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <Instagram className="h-[18px] w-[18px]" aria-hidden="true" />
-            </a>
-          </div>
+          <SocialLinks
+            settings={settings}
+            className="mt-6 text-muted-foreground [&_a:hover]:text-primary"
+          />
         </div>
 
         <nav aria-label="Footer navigation">

@@ -11,7 +11,10 @@ export type ProductRecord = {
   summary: string;
   specs: string[];
   price?: number;
+  salePrice?: number;
   priceUnit?: string;
+  searchCount?: number;
+  popularityScore?: number;
 };
 
 export const brands = [

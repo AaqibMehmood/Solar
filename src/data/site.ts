@@ -300,10 +300,7 @@ export const products: Product[] = productRecords.map((product) => {
       resolveProductAsset(product) ??
       categoryProductImages[product.categoryId]?.image ??
       productPanel,
-    alt:
-      directAsset?.alt ??
-      categoryProductImages[product.categoryId]?.alt ??
-      `${product.name} product image`,
+    alt: categoryProductImages[product.categoryId]?.alt ?? `${product.name} product image`,
   };
 
   if (!directAsset && !resolvedAsset.image) {
@@ -314,7 +311,7 @@ export const products: Product[] = productRecords.map((product) => {
   return { ...product, ...resolvedAsset, ...(gallery ? { gallery } : {}) };
 });
 
-export function getProductQuoteUrl(product: Product) {
+export function getProductQuoteUrl(product: Product, whatsappNumber = company.whatsappNumber) {
   const brand = brands.find((entry) => entry.id === product.brandId)?.name;
   const details = [
     `Hello, I would like a quote for ${product.name}.`,
@@ -324,7 +321,7 @@ export function getProductQuoteUrl(product: Product) {
   ]
     .filter(Boolean)
     .join("\n");
-  return `https://wa.me/${company.whatsappNumber.replace(/\D/g, "")}?text=${encodeURIComponent(details)}`;
+  return `https://wa.me/${whatsappNumber.replace(/\D/g, "")}?text=${encodeURIComponent(details)}`;
 }
 
 /** Edit these figures in one place — keep them accurate to the business. */

@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { list, put } from "@vercel/blob";
 import { productRecords, brands, productCategories } from "@/data/catalog";
+import { getSupabaseAdminClient, getSupabaseServerClient } from "@/lib/supabase-server";
 
 export type AdminProduct = {
   id: string;
@@ -29,6 +27,8 @@ export type AdminProduct = {
   featured: boolean;
   stock: number;
   lowStock: number;
+  searchCount?: number;
+  popularityScore?: number;
   image: string;
   gallery: string[];
   alt: string;
@@ -47,7 +47,7 @@ type Store = {
     logo?: string;
     website?: string;
   }[];
-  categories: { id: string; label: string; status: "active" | "draft" }[];
+  categories: { id: string; label: string; subtitle: string; status: "active" | "draft" }[];
   activity: { id: string; actor: string; action: string; createdAt: string }[];
   settings: {
     companyName: string;
@@ -64,18 +64,70 @@ type Store = {
     instagram: string;
     linkedin: string;
     youtube: string;
+    tiktok: string;
     seoTitle: string;
     seoDescription: string;
   };
 };
 
-const DATA_DIR = join(process.cwd(), ".data");
-const STORE_FILE = join(DATA_DIR, "reinvent-admin.json");
-const CLOUD_STORE_PATH = "reinvent-admin/store.json";
-
-function getBlobToken() {
-  return process.env.BLOB_READ_WRITE_TOKEN || process.env.PUBLIC_BLOB_READ_WRITE_TOKEN;
-}
+type ProductRow = {
+  id: string;
+  name: string;
+  slug: string;
+  category_id: string | null;
+  brand_id: string | null;
+  model_number: string | null;
+  sku: string | null;
+  short_description: string;
+  regular_price: number | string | null;
+  sale_price: number | string | null;
+  stock_quantity: number;
+  low_stock_alert: number;
+  contact_for_price: boolean;
+  show_price: boolean;
+  images: string[];
+  specs: string[];
+  search_count: number;
+  popularity_score: number;
+  status: "published" | "draft";
+  featured: boolean;
+  price_unit: string | null;
+  currency: string;
+  alt: string | null;
+};
+type CategoryRow = {
+  id: string;
+  name: string;
+  subtitle: string | null;
+  is_active: boolean;
+};
+type BrandRow = {
+  id: string;
+  name: string;
+  status: "active" | "draft";
+  logo: string | null;
+  website: string | null;
+};
+type SettingsRow = {
+  company_name: string | null;
+  tagline: string | null;
+  phone_number: string | null;
+  additional_phone: string | null;
+  whatsapp_number: string | null;
+  email: string | null;
+  address: string | null;
+  head_office_address: string | null;
+  logo: string | null;
+  currency: string | null;
+  facebook_url: string | null;
+  instagram_url: string | null;
+  youtube_url: string | null;
+  tiktok_url: string | null;
+  linkedin_url: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  catalog_initialized: boolean;
+};
 
 function slugify(value: string) {
   return value
@@ -90,15 +142,15 @@ function seedProduct(product: (typeof productRecords)[number], index: number): A
     id: product.id,
     name: product.name,
     categoryId: product.categoryId,
-    brandId: product.brandId,
-    model: product.model,
-    sku: product.sku,
-    subcategory: product.subcategory,
+    ...(product.brandId ? { brandId: product.brandId } : {}),
+    ...(product.model ? { model: product.model } : {}),
+    ...(product.sku ? { sku: product.sku } : {}),
+    ...(product.subcategory ? { subcategory: product.subcategory } : {}),
     summary: product.summary,
     specs: product.specs,
     specifications: {},
-    price: product.price,
-    priceUnit: product.priceUnit,
+    ...(product.price !== undefined ? { price: product.price } : {}),
+    ...(product.priceUnit ? { priceUnit: product.priceUnit } : {}),
     currency: "PKR",
     contactForPrice: product.price === undefined,
     showPrice: product.price !== undefined,
@@ -121,6 +173,7 @@ function createDefaultStore(): Store {
     categories: productCategories.map((category) => ({
       id: category.id,
       label: category.label,
+      subtitle: "",
       status: "active",
     })),
     activity: [],
@@ -140,6 +193,7 @@ function createDefaultStore(): Store {
       instagram: "",
       linkedin: "",
       youtube: "",
+      tiktok: "",
       seoTitle: "Reinvent Energies | Premium Solar Solutions in Pakistan",
       seoDescription:
         "Professional solar panel installation, inverter solutions and energy consultation in Pakistan.",
@@ -161,74 +215,276 @@ function normalizeStore(store: Partial<Store>): Store {
 }
 
 export async function readStore(): Promise<Store> {
-  const token = getBlobToken();
-  if (token) {
-    try {
-      const { blobs } = await list({ prefix: CLOUD_STORE_PATH, limit: 1, token });
-      if (blobs[0]) {
-        const response = await fetch(blobs[0].downloadUrl, { cache: "no-store" });
-        if (response.ok) {
-          return normalizeStore((await response.json()) as Partial<Store>);
-        }
-      }
-    } catch (error) {
-      console.error("Unable to read admin store from Vercel Blob.", error);
-    }
+  const client = getSupabaseServerClient();
+  if (!client) return createDefaultStore();
 
-    const seeded = createDefaultStore();
-    await writeStore(seeded);
-    return seeded;
+  const [productResult, categoryResult, brandResult, settingsResult] = await Promise.all([
+    client.from("products").select("*").order("created_at", { ascending: false }),
+    client.from("categories").select("*").order("sort_order", { ascending: true }),
+    client.from("brands").select("*").order("name", { ascending: true }),
+    client.from("site_settings").select("*").eq("id", "main").maybeSingle(),
+  ]);
+  for (const result of [productResult, categoryResult, brandResult, settingsResult]) {
+    if (result.error) throw new Error(`Supabase catalog read failed: ${result.error.message}`);
   }
 
-  try {
-    return normalizeStore(JSON.parse(readFileSync(STORE_FILE, "utf8")) as Partial<Store>);
-  } catch {
-    const seeded = createDefaultStore();
-    await writeStore(seeded);
-    return seeded;
+  const store = createDefaultStore();
+  const products = ((productResult.data ?? []) as ProductRow[]).map((record) => {
+    const images = Array.isArray(record.images)
+      ? record.images.filter((url) => typeof url === "string")
+      : [];
+    return {
+      ...store.products.find((item) => item.id === record.id),
+      id: record.id,
+      name: record.name,
+      slug: record.slug,
+      categoryId: record.category_id ?? "",
+      ...(record.brand_id ? { brandId: record.brand_id } : {}),
+      ...(record.model_number ? { model: record.model_number } : {}),
+      ...(record.sku ? { sku: record.sku } : {}),
+      summary: record.short_description,
+      specs: Array.isArray(record.specs) ? record.specs : [],
+      ...(record.regular_price !== null ? { price: Number(record.regular_price) } : {}),
+      ...(record.sale_price !== null ? { salePrice: Number(record.sale_price) } : {}),
+      currency: record.currency,
+      contactForPrice: record.contact_for_price,
+      showPrice: record.show_price,
+      status: record.status,
+      featured: record.featured,
+      stock: record.stock_quantity,
+      lowStock: record.low_stock_alert,
+      searchCount: record.search_count,
+      popularityScore: Number(record.popularity_score),
+      image: images[0] ?? "",
+      gallery: images.slice(1, 3),
+      alt: record.alt ?? record.name,
+      ...(record.price_unit ? { priceUnit: record.price_unit } : {}),
+      specifications: {},
+      tags: [],
+    };
+  });
+  const categories = ((categoryResult.data ?? []) as CategoryRow[]).map((record) => {
+    return {
+      id: record.id,
+      label: record.name,
+      subtitle: record.subtitle ?? "",
+      status: record.is_active ? ("active" as const) : ("draft" as const),
+    };
+  });
+  const storeBrands = ((brandResult.data ?? []) as BrandRow[]).map((record) => {
+    return {
+      id: record.id,
+      name: record.name,
+      status: record.status,
+      ...(record.logo ? { logo: record.logo } : {}),
+      ...(record.website ? { website: record.website } : {}),
+    };
+  });
+  const settings = settingsResult.data as SettingsRow | null;
+  store.products = products;
+  const initialized = settings?.catalog_initialized === true;
+  store.categories = categories.length || initialized ? categories : store.categories;
+  store.brands = storeBrands.length || initialized ? storeBrands : store.brands;
+  if (settings) {
+    store.settings = {
+      ...store.settings,
+      companyName: settings.company_name ?? store.settings.companyName,
+      tagline: settings.tagline ?? store.settings.tagline,
+      phone: settings.phone_number ?? store.settings.phone,
+      additionalPhone: settings.additional_phone ?? store.settings.additionalPhone,
+      whatsapp: settings.whatsapp_number ?? store.settings.whatsapp,
+      email: settings.email ?? store.settings.email,
+      address: settings.address ?? store.settings.address,
+      headOfficeAddress: settings.head_office_address ?? store.settings.headOfficeAddress,
+      logo: settings.logo ?? store.settings.logo,
+      currency: settings.currency ?? store.settings.currency,
+      facebook: settings.facebook_url ?? "",
+      instagram: settings.instagram_url ?? "",
+      youtube: settings.youtube_url ?? "",
+      tiktok: settings.tiktok_url ?? "",
+      linkedin: settings.linkedin_url ?? "",
+      seoTitle: settings.seo_title ?? "",
+      seoDescription: settings.seo_description ?? "",
+    };
   }
+  if (
+    products.length === 0 &&
+    settings?.catalog_initialized !== true &&
+    process.env["SUPABASE_SERVICE_ROLE_KEY"]
+  ) {
+    await writeStore(store);
+  }
+  return normalizeStore(store);
 }
 
 export async function writeStore(store: Store) {
-  const token = getBlobToken();
-  if (token) {
-    await put(CLOUD_STORE_PATH, JSON.stringify(store), {
-      access: "public",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType: "application/json",
-      token,
-    });
-    return;
-  }
+  const client = getSupabaseAdminClient();
+  const brandNames = new Map(store.brands.map((brand) => [brand.id, brand.name]));
+  const result = await client.from("products").upsert(
+    store.products.map((product) => ({
+      id: product.id,
+      name: product.name,
+      slug: product.slug || slugify(product.name),
+      category_id: product.categoryId || null,
+      brand: product.brandId ? (brandNames.get(product.brandId) ?? product.brandId) : null,
+      brand_id: product.brandId ?? null,
+      model_number: product.model ?? null,
+      sku: product.sku ?? null,
+      short_description: product.summary,
+      regular_price: product.price ?? null,
+      sale_price: product.salePrice ?? null,
+      stock_quantity: product.stock,
+      low_stock_alert: product.lowStock,
+      contact_for_price: product.contactForPrice,
+      show_price: product.showPrice,
+      images: [product.image, ...(product.gallery ?? [])].filter(Boolean).slice(0, 3),
+      specs: product.specs,
+      status: product.status,
+      featured: product.featured,
+      price_unit: product.priceUnit ?? null,
+      currency: product.currency,
+      alt: product.alt,
+    })),
+  );
+  if (result.error) throw new Error(`Supabase product save failed: ${result.error.message}`);
 
-  mkdirSync(dirname(STORE_FILE), { recursive: true });
-  writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), "utf8");
+  const categoryResult = await client.from("categories").upsert(
+    store.categories.map((category, index) => ({
+      id: category.id,
+      name: category.label,
+      slug: slugify(category.label),
+      subtitle: category.subtitle,
+      sort_order: index,
+      is_active: category.status === "active",
+    })),
+  );
+  if (categoryResult.error)
+    throw new Error(`Supabase category save failed: ${categoryResult.error.message}`);
+
+  const brandResult = await client.from("brands").upsert(store.brands);
+  if (brandResult.error)
+    throw new Error(`Supabase brand save failed: ${brandResult.error.message}`);
+
+  const settings = store.settings;
+  const settingsResult = await client.from("site_settings").upsert({
+    id: "main",
+    whatsapp_number: settings.whatsapp,
+    facebook_url: settings.facebook,
+    instagram_url: settings.instagram,
+    youtube_url: settings.youtube,
+    tiktok_url: settings.tiktok,
+    linkedin_url: settings.linkedin,
+    phone_number: settings.phone,
+    company_name: settings.companyName,
+    tagline: settings.tagline,
+    additional_phone: settings.additionalPhone,
+    email: settings.email,
+    address: settings.address,
+    head_office_address: settings.headOfficeAddress,
+    logo: settings.logo,
+    currency: settings.currency,
+    seo_title: settings.seoTitle,
+    seo_description: settings.seoDescription,
+    catalog_initialized: true,
+    updated_at: new Date().toISOString(),
+  });
+  if (settingsResult.error)
+    throw new Error(`Supabase site settings save failed: ${settingsResult.error.message}`);
+
+  await deleteMissingRows(
+    client,
+    "products",
+    store.products.map((item) => item.id),
+  );
+  await deleteMissingRows(
+    client,
+    "categories",
+    store.categories.map((item) => item.id),
+  );
+  await deleteMissingRows(
+    client,
+    "brands",
+    store.brands.map((item) => item.id),
+  );
 }
 
-export async function saveProduct(input: Partial<AdminProduct>, existingId?: string) {
+async function deleteMissingRows(
+  client: ReturnType<typeof getSupabaseAdminClient>,
+  table: "products" | "categories" | "brands",
+  retainedIds: string[],
+) {
+  const query = await client.from(table).select("id");
+  if (query.error) throw new Error(`Supabase ${table} read failed: ${query.error.message}`);
+  const removedIds = (query.data ?? [])
+    .map((row) => String((row as { id: string }).id))
+    .filter((id) => !retainedIds.includes(id));
+  for (const id of removedIds) {
+    const result = await client.from(table).delete().eq("id", id);
+    if (result.error) throw new Error(`Supabase ${table} delete failed: ${result.error.message}`);
+  }
+}
+
+export async function saveProduct(
+  input: Partial<Omit<AdminProduct, "price" | "salePrice" | "brandId">> & {
+    price?: number | null;
+    salePrice?: number | null;
+    brandId?: string | null;
+  },
+  existingId?: string,
+) {
   const store = await readStore();
   const id = existingId ?? randomUUID();
   const previous = store.products.find((product) => product.id === id);
   const now = new Date();
+  const price = input.price === null ? undefined : (input.price ?? previous?.price);
+  const salePrice = input.salePrice === null ? undefined : (input.salePrice ?? previous?.salePrice);
+  const brandId = input.brandId === null ? undefined : (input.brandId ?? previous?.brandId);
   const product: AdminProduct = {
     id,
     name: input.name?.trim() || "Untitled product",
-    nameAr: input.nameAr,
     categoryId: input.categoryId || "solar-panels",
-    brandId: input.brandId,
-    model: input.model,
-    sku: input.sku,
-    subcategory: input.subcategory,
+    ...(input.nameAr !== undefined
+      ? { nameAr: input.nameAr }
+      : previous?.nameAr !== undefined
+        ? { nameAr: previous.nameAr }
+        : {}),
+    ...(brandId !== undefined ? { brandId } : {}),
+    ...(input.model !== undefined
+      ? { model: input.model }
+      : previous?.model
+        ? { model: previous.model }
+        : {}),
+    ...(input.sku !== undefined ? { sku: input.sku } : previous?.sku ? { sku: previous.sku } : {}),
+    ...(input.subcategory !== undefined
+      ? { subcategory: input.subcategory }
+      : previous?.subcategory
+        ? { subcategory: previous.subcategory }
+        : {}),
     summary: input.summary?.trim() || "",
-    description: input.description,
-    descriptionAr: input.descriptionAr,
+    ...(input.description !== undefined
+      ? { description: input.description }
+      : previous?.description !== undefined
+        ? { description: previous.description }
+        : {}),
+    ...(input.descriptionAr !== undefined
+      ? { descriptionAr: input.descriptionAr }
+      : previous?.descriptionAr !== undefined
+        ? { descriptionAr: previous.descriptionAr }
+        : {}),
     specs: input.specs ?? previous?.specs ?? [],
     specifications: input.specifications ?? previous?.specifications ?? {},
-    price: input.price,
-    salePrice: input.salePrice,
-    wholesalePrice: input.wholesalePrice,
-    priceUnit: input.priceUnit,
+    ...(price !== undefined ? { price } : {}),
+    ...(salePrice !== undefined ? { salePrice } : {}),
+    ...(input.wholesalePrice !== undefined
+      ? { wholesalePrice: input.wholesalePrice }
+      : previous?.wholesalePrice !== undefined
+        ? { wholesalePrice: previous.wholesalePrice }
+        : {}),
+    ...(input.priceUnit !== undefined
+      ? { priceUnit: input.priceUnit }
+      : previous?.priceUnit !== undefined
+        ? { priceUnit: previous.priceUnit }
+        : {}),
     currency: input.currency || "PKR",
     contactForPrice: input.contactForPrice ?? false,
     showPrice: input.showPrice ?? true,
@@ -238,11 +494,21 @@ export async function saveProduct(input: Partial<AdminProduct>, existingId?: str
     lowStock: input.lowStock ?? 5,
     image: input.image || "",
     gallery: input.gallery ?? [],
+    searchCount: input.searchCount ?? previous?.searchCount ?? 0,
+    popularityScore: input.popularityScore ?? previous?.popularityScore ?? 0,
     alt: input.alt || input.name || "Reinvent Energies product",
     tags: input.tags ?? [],
     slug: slugify(input.slug || input.name || id),
-    seoTitle: input.seoTitle,
-    metaDescription: input.metaDescription,
+    ...(input.seoTitle !== undefined
+      ? { seoTitle: input.seoTitle }
+      : previous?.seoTitle !== undefined
+        ? { seoTitle: previous.seoTitle }
+        : {}),
+    ...(input.metaDescription !== undefined
+      ? { metaDescription: input.metaDescription }
+      : previous?.metaDescription !== undefined
+        ? { metaDescription: previous.metaDescription }
+        : {}),
   };
 
   if (existingId) {

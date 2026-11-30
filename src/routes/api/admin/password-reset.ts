@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/admin/password-reset")({
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
           return Response.json({ error: "Enter a valid email address." }, { status: 400 });
         }
-        const account = getAdminAccountSummary();
+        const account = await getAdminAccountSummary();
 
         if (body.action === "request-code") {
           if (!account || account.email.toLowerCase() !== email) {
@@ -34,8 +34,8 @@ export const Route = createFileRoute("/api/admin/password-reset")({
               { status: 503 },
             );
           }
-          const verification = createEmailVerificationCode(email);
-          if (verification.error)
+          const verification = await createEmailVerificationCode(email);
+          if ("error" in verification)
             return Response.json({ error: verification.error }, { status: 429 });
           try {
             await sendAdminVerificationEmail(email, verification.code, "password reset");
@@ -62,14 +62,14 @@ export const Route = createFileRoute("/api/admin/password-reset")({
               { status: 400 },
             );
           }
-          if (!verifyEmailCode(body.code, email)) {
+          if (!(await verifyEmailCode(body.code, email))) {
             return Response.json(
               { error: "The reset code is invalid, expired or already used." },
               { status: 400 },
             );
           }
           try {
-            updateAdminCredentials({ password: body.newPassword });
+            await updateAdminCredentials({ password: body.newPassword });
             invalidateAdminSessions();
             return Response.json({ reset: true });
           } catch (error) {

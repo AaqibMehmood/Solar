@@ -9,6 +9,7 @@ import { CartDrawer } from "./cart-drawer";
 import logo from "@/assets/logo.jpg";
 import { cn } from "@/lib/utils";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
+import { SocialLinks } from "@/components/social-links";
 
 export function Navbar() {
   const catalog = usePublicCatalog();
@@ -328,6 +329,7 @@ export function Navbar() {
             <MagneticButton href="/contact" className="hidden px-5 py-2.5 xl:inline-flex">
               Get Started
             </MagneticButton>
+            <SocialLinks settings={catalog?.settings} className="hidden text-white lg:flex" />
             <CartDrawer />
             <button
               type="button"

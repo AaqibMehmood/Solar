@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/admin/account")({
     handlers: {
       GET: async ({ request }) => {
         if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
-        return Response.json(getAdminAccountSummary());
+        return Response.json(await getAdminAccountSummary());
       },
       POST: async ({ request }) => {
         if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -28,14 +28,14 @@ export const Route = createFileRoute("/api/admin/account")({
           newPassword?: string;
           newEmail?: string;
         };
-        const account = getAdminAccountSummary();
+        const account = await getAdminAccountSummary();
         if (!account)
           return Response.json({ error: "Admin account is not configured." }, { status: 503 });
 
         if (body.action === "send-code") {
           if (
             !body.currentPassword ||
-            !verifyAdminCredentials(account.username, body.currentPassword)
+            !(await verifyAdminCredentials(account.username, body.currentPassword))
           ) {
             return Response.json({ error: "Current password is incorrect." }, { status: 401 });
           }
@@ -55,8 +55,8 @@ export const Route = createFileRoute("/api/admin/account")({
               { status: 503 },
             );
           }
-          const verification = createEmailVerificationCode(recipient);
-          if (verification.error)
+          const verification = await createEmailVerificationCode(recipient);
+          if ("error" in verification)
             return Response.json({ error: verification.error }, { status: 429 });
 
           try {
@@ -102,14 +102,18 @@ export const Route = createFileRoute("/api/admin/account")({
             return Response.json({ error: "Enter a valid email address." }, { status: 400 });
           }
           const verifiedAddress = body.email?.trim().toLowerCase() || account.email;
-          if (!verifyEmailCode(body.code, verifiedAddress)) {
+          if (!(await verifyEmailCode(body.code, verifiedAddress))) {
             return Response.json(
               { error: "Verification code is invalid, expired or already used." },
               { status: 400 },
             );
           }
           try {
-            const updated = updateAdminCredentials({ username, email, password: newPassword });
+            const updated = await updateAdminCredentials({
+              ...(username ? { username } : {}),
+              ...(email ? { email } : {}),
+              ...(newPassword ? { password: newPassword } : {}),
+            });
             if (newPassword) invalidateAdminSessions();
             return Response.json(updated);
           } catch (error) {

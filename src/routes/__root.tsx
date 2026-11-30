@@ -41,12 +41,13 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+function ErrorComponent({ error: routeError, reset }: { error: unknown; reset: () => void }) {
+  console.error(routeError);
   const router = useRouter();
   useEffect(() => {
+    const error = routeError instanceof Error ? routeError : new Error(String(routeError));
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+  }, [routeError]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">

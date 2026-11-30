@@ -20,18 +20,20 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import logoImage from "@/assets/logo.jpg";
+import { supabaseConfigWarning } from "@/lib/supabase";
 
 type Product = {
   id: string;
   name: string;
   categoryId: string;
-  brandId?: string;
+  brandId?: string | null;
   model?: string;
   sku?: string;
   summary: string;
   specs: string[];
   specifications: Record<string, string>;
   price?: number;
+  salePrice?: number;
   currency: string;
   contactForPrice: boolean;
   showPrice: boolean;
@@ -39,6 +41,8 @@ type Product = {
   featured: boolean;
   stock: number;
   lowStock: number;
+  searchCount?: number;
+  popularityScore?: number;
   alt: string;
   image: string;
   gallery?: string[];
@@ -51,7 +55,12 @@ type CatalogBrand = {
   logo?: string;
   website?: string;
 };
-type CatalogCategory = { id: string; label: string; status: "active" | "draft" };
+type CatalogCategory = {
+  id: string;
+  label: string;
+  subtitle: string;
+  status: "active" | "draft";
+};
 type SiteSettings = {
   companyName: string;
   tagline: string;
@@ -67,6 +76,7 @@ type SiteSettings = {
   instagram: string;
   linkedin: string;
   youtube: string;
+  tiktok: string;
   seoTitle: string;
   seoDescription: string;
 };
@@ -78,7 +88,6 @@ const emptyProduct: Partial<Product> = {
   summary: "",
   specs: [],
   specifications: {},
-  price: undefined,
   currency: "PKR",
   contactForPrice: false,
   showPrice: true,
@@ -129,6 +138,8 @@ export function AdminApp() {
   const [emailCode, setEmailCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
   const [accountBusy, setAccountBusy] = useState(false);
+  const [configWarning, setConfigWarning] = useState<string | null>(null);
+  const [uploadingImages, setUploadingImages] = useState(false);
 
   const refreshCatalog = () => {
     fetch("/api/admin/catalog")
@@ -152,7 +163,10 @@ export function AdminApp() {
   useEffect(() => {
     fetch("/api/admin/session")
       .then((response) => response.json())
-      .then((data: { authenticated: boolean }) => setAuthenticated(data.authenticated))
+      .then((data: { authenticated: boolean; warning?: string | null }) => {
+        setAuthenticated(data.authenticated);
+        setConfigWarning(data.warning || supabaseConfigWarning);
+      })
       .catch(() => setAuthenticated(false));
   }, []);
 
@@ -362,11 +376,16 @@ export function AdminApp() {
       {
         method: existing ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(editor),
+        body: JSON.stringify({
+          ...editor,
+          price: editor.price ?? null,
+          salePrice: editor.salePrice ?? null,
+        }),
       },
     );
     if (!response.ok) {
-      toast.error("Unable to save product");
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      toast.error(body?.error || "Unable to save product.");
       return;
     }
     const saved = (await response.json()) as Product;
@@ -388,14 +407,17 @@ export function AdminApp() {
     }
   };
 
-  const bulkAction = async (changes: Record<string, unknown>) => {
+  const bulkAction = async (changes: Record<string, unknown>): Promise<void> => {
     if (!selected.size) return;
     const response = await fetch("/api/admin/products", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ids: [...selected], changes }),
     });
-    if (!response.ok) return toast.error("Bulk update failed");
+    if (!response.ok) {
+      toast.error("Bulk update failed");
+      return;
+    }
     setProducts((current) =>
       current.map((product) =>
         selected.has(product.id) ? ({ ...product, ...changes } as Product) : product,
@@ -419,7 +441,11 @@ export function AdminApp() {
         settings: nextSettings,
       }),
     });
-    if (!response.ok) return false;
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      toast.error(body?.error || "Unable to save catalog settings.");
+      return false;
+    }
     const data = (await response.json()) as {
       brands: CatalogBrand[];
       categories: CatalogCategory[];
@@ -501,6 +527,14 @@ export function AdminApp() {
                 ? "Forgot password"
                 : "Reset password"}
           </h1>
+          {configWarning ? (
+            <p
+              role="alert"
+              className="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100"
+            >
+              {configWarning}
+            </p>
+          ) : null}
           <form
             onSubmit={
               authMode === "login"
@@ -702,6 +736,14 @@ export function AdminApp() {
         </header>
 
         <main className="p-4 sm:p-7">
+          {configWarning ? (
+            <p
+              role="alert"
+              className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+              {configWarning}
+            </p>
+          ) : null}
           {active === "dashboard" ? (
             <>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -936,7 +978,12 @@ export function AdminApp() {
                       .replace(/^-|-$/g, "");
                     const next = [
                       ...categories,
-                      { id, label: label.trim(), status: "active" as const },
+                      {
+                        id,
+                        label: label.trim(),
+                        subtitle: window.prompt("Category subtitle")?.trim() || "",
+                        status: "active" as const,
+                      },
                     ];
                     saveCatalog(brands, next, settings).then(
                       (ok) => ok && toast.success("Category added"),
@@ -952,14 +999,20 @@ export function AdminApp() {
                   <div key={category.id} className="flex flex-wrap items-center gap-3 p-4">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{category.label}</p>
-                      <p className="text-xs text-slate-500">{category.id}</p>
+                      {category.subtitle ? (
+                        <p className="mt-1 text-xs text-slate-500">{category.subtitle}</p>
+                      ) : null}
                     </div>
                     <button
                       onClick={() => {
                         const label = window.prompt("Category name", category.label)?.trim();
                         if (!label) return;
+                        const subtitle = window
+                          .prompt("Category subtitle", category.subtitle)
+                          ?.trim();
+                        if (subtitle === undefined) return;
                         const next = categories.map((entry) =>
-                          entry.id === category.id ? { ...entry, label } : entry,
+                          entry.id === category.id ? { ...entry, label, subtitle } : entry,
                         );
                         saveCatalog(brands, next, settings).then(
                           (ok) => ok && toast.success("Category updated"),
@@ -1056,7 +1109,7 @@ export function AdminApp() {
                             ?.trim();
                           const next = brands.map((entry) =>
                             entry.id === brand.id
-                              ? { ...entry, name, website: website || undefined }
+                              ? { ...entry, name, ...(website ? { website } : {}) }
                               : entry,
                           );
                           saveCatalog(next, categories, settings).then(
@@ -1303,6 +1356,16 @@ export function AdminApp() {
                         className="mt-2 h-11 w-full rounded-lg border px-3"
                       />
                     </label>
+                    <label className="text-sm font-medium">
+                      TikTok
+                      <input
+                        value={settings.tiktok}
+                        onChange={(event) =>
+                          setSettings({ ...settings, tiktok: event.target.value })
+                        }
+                        className="mt-2 h-11 w-full rounded-lg border px-3"
+                      />
+                    </label>
                     <label className="text-sm font-medium sm:col-span-2">
                       SEO title
                       <input
@@ -1517,9 +1580,10 @@ export function AdminApp() {
                   Brand
                   <select
                     value={editor.brandId || ""}
-                    onChange={(event) =>
-                      setEditor({ ...editor, brandId: event.target.value || undefined })
-                    }
+                    onChange={(event) => {
+                      const brandId = event.target.value;
+                      setEditor({ ...editor, brandId: brandId || null });
+                    }}
                     className="mt-2 h-11 w-full rounded-lg border px-3"
                   >
                     <option value="">No brand / other</option>
@@ -1565,12 +1629,30 @@ export function AdminApp() {
                   <input
                     type="number"
                     value={editor.price ?? ""}
-                    onChange={(event) =>
-                      setEditor({
-                        ...editor,
-                        price: event.target.value === "" ? undefined : Number(event.target.value),
-                      })
-                    }
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value) setEditor({ ...editor, price: Number(value) });
+                      else {
+                        const { price: _price, ...withoutPrice } = editor;
+                        setEditor(withoutPrice);
+                      }
+                    }}
+                    className="mt-2 h-11 w-full rounded-lg border px-3"
+                  />
+                </label>
+                <label className="text-sm font-medium">
+                  Sale price (optional)
+                  <input
+                    type="number"
+                    value={editor.salePrice ?? ""}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value) setEditor({ ...editor, salePrice: Number(value) });
+                      else {
+                        const { salePrice: _salePrice, ...withoutSalePrice } = editor;
+                        setEditor(withoutSalePrice);
+                      }
+                    }}
                     className="mt-2 h-11 w-full rounded-lg border px-3"
                   />
                 </label>
@@ -1619,8 +1701,81 @@ export function AdminApp() {
                 <div>
                   <h3 className="font-semibold">Product images</h3>
                   <p className="mt-1 text-xs text-slate-500">
-                    Add up to three image URLs or public paths. Image 1 is the main image.
+                    Add up to three images by URL or upload them to Supabase Storage.
                   </p>
+                </div>
+                <label className="block text-sm font-medium">
+                  Upload image files (up to 3 total, max. 5 MB each)
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={uploadingImages}
+                    onChange={async (event) => {
+                      const input = event.currentTarget;
+                      const files = Array.from(input.files ?? []);
+                      input.value = "";
+                      if (!files.length) return;
+                      const currentImages = [editor.image, ...(editor.gallery ?? [])].filter(
+                        (url): url is string => Boolean(url),
+                      );
+                      const remaining = Math.max(0, 3 - currentImages.length);
+                      if (!remaining) {
+                        toast.error("This product already has the maximum of three images.");
+                        return;
+                      }
+                      if (files.length > remaining) {
+                        toast.error(`Select no more than ${remaining} additional image(s).`);
+                        return;
+                      }
+                      const formData = new FormData();
+                      files.forEach((file) => formData.append("files", file));
+                      setUploadingImages(true);
+                      try {
+                        const response = await fetch("/api/admin/upload", {
+                          method: "POST",
+                          body: formData,
+                        });
+                        const result = (await response.json()) as {
+                          urls?: string[];
+                          error?: string;
+                        };
+                        if (!response.ok || !result.urls) {
+                          throw new Error(result.error || "Image upload failed.");
+                        }
+                        const images = [...currentImages, ...result.urls].slice(0, 3);
+                        setEditor({
+                          ...editor,
+                          image: images[0] || "",
+                          gallery: images.slice(1),
+                        });
+                        toast.success("Images uploaded to Supabase Storage");
+                      } catch (error) {
+                        toast.error(
+                          error instanceof Error ? error.message : "Image upload failed.",
+                        );
+                      } finally {
+                        setUploadingImages(false);
+                      }
+                    }}
+                    className="mt-2 block w-full rounded-lg border border-dashed px-3 py-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-semibold file:text-emerald-800"
+                  />
+                </label>
+                {uploadingImages ? (
+                  <p className="text-sm text-emerald-800">Uploading images…</p>
+                ) : null}
+                <div className="flex flex-wrap gap-3">
+                  {[editor.image, ...(editor.gallery ?? [])]
+                    .filter((url): url is string => Boolean(url))
+                    .slice(0, 3)
+                    .map((url, index) => (
+                      <img
+                        key={`${url}-${index}`}
+                        src={url}
+                        alt={`Product image preview ${index + 1}`}
+                        className="h-20 w-20 rounded-lg border bg-slate-50 object-contain p-1"
+                      />
+                    ))}
                 </div>
                 <label className="block text-sm font-medium">
                   Image 1 (Main)
@@ -1726,7 +1881,8 @@ export function AdminApp() {
               </button>
               <button
                 type="submit"
-                className="h-11 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white hover:bg-emerald-800"
+                disabled={uploadingImages}
+                className="h-11 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
               >
                 Save product
               </button>

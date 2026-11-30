@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpDown, ChevronDown, Filter, Search, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
@@ -41,8 +41,8 @@ function ProductTile({
 }: {
   product: Product;
   onAdd: () => void;
-  liveBrands?: { id: string; name: string }[];
-  liveCategories?: { id: string; label: string }[];
+  liveBrands?: { id: string; name: string }[] | undefined;
+  liveCategories?: { id: string; label: string }[] | undefined;
 }) {
   const brand = getBrandName(product.brandId, liveBrands);
   const categoryLabel =
@@ -270,6 +270,7 @@ export function ProductsPageContent({
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortOption>("featured");
   const [currentPage, setCurrentPage] = useState(1);
+  const trackedSearches = useRef(new Set<string>());
 
   useEffect(() => {
     setCurrentPage(1);
@@ -280,6 +281,10 @@ export function ProductsPageContent({
   }, [initialBrandId]);
 
   useEffect(() => {
+    if (publicCatalog) {
+      setLiveProducts(publicCatalog.products);
+      return;
+    }
     fetch("/api/products")
       .then((response) =>
         response.ok ? response.json() : Promise.reject(new Error("Catalog unavailable")),
@@ -294,14 +299,18 @@ export function ProductsPageContent({
                   ...record,
                   image: record.image || existing.image,
                   alt: record.alt || existing.alt,
-                  gallery: record.gallery?.length ? record.gallery : existing.gallery,
+                  ...(record.gallery?.length
+                    ? { gallery: record.gallery }
+                    : existing.gallery
+                      ? { gallery: existing.gallery }
+                      : {}),
                 }
               : record;
           }),
         );
       })
       .catch(() => setLiveProducts(products));
-  }, []);
+  }, [publicCatalog]);
 
   const category = shoppingCategories.find((entry) => entry.id === categoryId);
   const categoryProducts = useMemo(
@@ -362,6 +371,28 @@ export function ProductsPageContent({
     (safePage - 1) * PRODUCTS_PER_PAGE,
     safePage * PRODUCTS_PER_PAGE,
   );
+
+  useEffect(() => {
+    const query = search.trim().toLowerCase();
+    if (query.length < 2 || trackedSearches.current.has(query)) return;
+    const matchingIds = filteredProducts.slice(0, 20).map((product) => product.id);
+    if (!matchingIds.length) return;
+    const timeout = window.setTimeout(() => {
+      trackedSearches.current.add(query);
+      fetch("/api/products/track", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ productIds: matchingIds }),
+      })
+        .then((response) => {
+          if (!response.ok) console.error("Product search analytics could not be saved.");
+        })
+        .catch((error: unknown) =>
+          console.error("Product search analytics request failed.", error),
+        );
+    }, 700);
+    return () => window.clearTimeout(timeout);
+  }, [filteredProducts, search]);
 
   const toggleBrand = (brandId: string) => {
     setSelectedBrands((current) =>

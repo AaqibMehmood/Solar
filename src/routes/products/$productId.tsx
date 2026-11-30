@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowUpRight, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   brands,
   getProductCategoryLabel,
@@ -59,7 +59,11 @@ function ProductDetailsPage() {
                 ...existing,
                 ...record,
                 image: record.image || existing.image,
-                gallery: record.gallery?.length ? record.gallery : existing.gallery,
+                ...(record.gallery?.length
+                  ? { gallery: record.gallery }
+                  : existing.gallery
+                    ? { gallery: existing.gallery }
+                    : {}),
               }
             : record,
         );
@@ -70,10 +74,25 @@ function ProductDetailsPage() {
   const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
+  const trackedViews = useRef(new Set<string>());
 
   useEffect(() => {
     setSelectedImage(0);
   }, [productId]);
+
+  useEffect(() => {
+    if (!product || trackedViews.current.has(productId)) return;
+    trackedViews.current.add(productId);
+    fetch("/api/products/track", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ productIds: [productId] }),
+    })
+      .then((response) => {
+        if (!response.ok) console.error("Product view analytics could not be saved.");
+      })
+      .catch((error: unknown) => console.error("Product view analytics request failed.", error));
+  }, [product, productId]);
 
   if (!product) {
     return (
@@ -215,7 +234,7 @@ function ProductDetailsPage() {
             </div>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row">
               <a
-                href={getProductQuoteUrl(product)}
+                href={getProductQuoteUrl(product, publicCatalog?.settings.whatsapp || undefined)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-800 px-6 text-sm font-semibold text-white transition-colors hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"

@@ -33,6 +33,8 @@ import { Route as ApiAdminCatalogRouteImport } from './routes/api/admin/catalog'
 import { Route as ApiAdminPasswordResetRouteImport } from './routes/api/admin/password-reset'
 import { Route as ApiAdminProductsRouteImport } from './routes/api/admin/products'
 import { Route as ApiAdminSessionRouteImport } from './routes/api/admin/session'
+import { Route as ApiAdminUploadRouteImport } from './routes/api/admin/upload'
+import { Route as ApiProductsTrackRouteImport } from './routes/api/products/track'
 import { Route as ApiAdminProductsProductIdRouteImport } from './routes/api/admin/products/$productId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -158,6 +160,16 @@ const ApiAdminSessionRoute = ApiAdminSessionRouteImport.update({
   path: '/api/admin/session',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminUploadRoute = ApiAdminUploadRouteImport.update({
+  id: '/api/admin/upload',
+  path: '/api/admin/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProductsTrackRoute = ApiProductsTrackRouteImport.update({
+  id: '/track',
+  path: '/track',
+  getParentRoute: () => ApiProductsRoute,
+} as any)
 const ApiAdminProductsProductIdRoute =
   ApiAdminProductsProductIdRouteImport.update({
     id: '/$productId',
@@ -181,7 +193,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/catalog': typeof ApiCatalogRoute
-  '/api/products': typeof ApiProductsRoute
+  '/api/products': typeof ApiProductsRouteWithChildren
   '/api/public-catalog': typeof ApiPublicCatalogRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -190,6 +202,8 @@ export interface FileRoutesByFullPath {
   '/api/admin/password-reset': typeof ApiAdminPasswordResetRoute
   '/api/admin/products': typeof ApiAdminProductsRouteWithChildren
   '/api/admin/session': typeof ApiAdminSessionRoute
+  '/api/admin/upload': typeof ApiAdminUploadRoute
+  '/api/products/track': typeof ApiProductsTrackRoute
   '/api/admin/products/$productId': typeof ApiAdminProductsProductIdRoute
 }
 export interface FileRoutesByTo {
@@ -208,7 +222,7 @@ export interface FileRoutesByTo {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/catalog': typeof ApiCatalogRoute
-  '/api/products': typeof ApiProductsRoute
+  '/api/products': typeof ApiProductsRouteWithChildren
   '/api/public-catalog': typeof ApiPublicCatalogRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -217,6 +231,8 @@ export interface FileRoutesByTo {
   '/api/admin/password-reset': typeof ApiAdminPasswordResetRoute
   '/api/admin/products': typeof ApiAdminProductsRouteWithChildren
   '/api/admin/session': typeof ApiAdminSessionRoute
+  '/api/admin/upload': typeof ApiAdminUploadRoute
+  '/api/products/track': typeof ApiProductsTrackRoute
   '/api/admin/products/$productId': typeof ApiAdminProductsProductIdRoute
 }
 export interface FileRoutesById {
@@ -236,7 +252,7 @@ export interface FileRoutesById {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/catalog': typeof ApiCatalogRoute
-  '/api/products': typeof ApiProductsRoute
+  '/api/products': typeof ApiProductsRouteWithChildren
   '/api/public-catalog': typeof ApiPublicCatalogRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -245,6 +261,8 @@ export interface FileRoutesById {
   '/api/admin/password-reset': typeof ApiAdminPasswordResetRoute
   '/api/admin/products': typeof ApiAdminProductsRouteWithChildren
   '/api/admin/session': typeof ApiAdminSessionRoute
+  '/api/admin/upload': typeof ApiAdminUploadRoute
+  '/api/products/track': typeof ApiProductsTrackRoute
   '/api/admin/products/$productId': typeof ApiAdminProductsProductIdRoute
 }
 export interface FileRouteTypes {
@@ -274,6 +292,8 @@ export interface FileRouteTypes {
     | '/api/admin/password-reset'
     | '/api/admin/products'
     | '/api/admin/session'
+    | '/api/admin/upload'
+    | '/api/products/track'
     | '/api/admin/products/$productId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -301,6 +321,8 @@ export interface FileRouteTypes {
     | '/api/admin/password-reset'
     | '/api/admin/products'
     | '/api/admin/session'
+    | '/api/admin/upload'
+    | '/api/products/track'
     | '/api/admin/products/$productId'
   id:
     | '__root__'
@@ -328,6 +350,8 @@ export interface FileRouteTypes {
     | '/api/admin/password-reset'
     | '/api/admin/products'
     | '/api/admin/session'
+    | '/api/admin/upload'
+    | '/api/products/track'
     | '/api/admin/products/$productId'
   fileRoutesById: FileRoutesById
 }
@@ -347,7 +371,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiCatalogRoute: typeof ApiCatalogRoute
-  ApiProductsRoute: typeof ApiProductsRoute
+  ApiProductsRoute: typeof ApiProductsRouteWithChildren
   ApiPublicCatalogRoute: typeof ApiPublicCatalogRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiAdminAccountRoute: typeof ApiAdminAccountRoute
@@ -355,6 +379,7 @@ export interface RootRouteChildren {
   ApiAdminPasswordResetRoute: typeof ApiAdminPasswordResetRoute
   ApiAdminProductsRoute: typeof ApiAdminProductsRouteWithChildren
   ApiAdminSessionRoute: typeof ApiAdminSessionRoute
+  ApiAdminUploadRoute: typeof ApiAdminUploadRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -527,6 +552,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/upload': {
+      id: '/api/admin/upload'
+      path: '/api/admin/upload'
+      fullPath: '/api/admin/upload'
+      preLoaderRoute: typeof ApiAdminUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/products/track': {
+      id: '/api/products/track'
+      path: '/track'
+      fullPath: '/api/products/track'
+      preLoaderRoute: typeof ApiProductsTrackRouteImport
+      parentRoute: typeof ApiProductsRoute
+    }
     '/api/admin/products/$productId': {
       id: '/api/admin/products/$productId'
       path: '/$productId'
@@ -547,6 +586,18 @@ const ProductsRouteChildren: ProductsRouteChildren = {
 
 const ProductsRouteWithChildren = ProductsRoute._addFileChildren(
   ProductsRouteChildren,
+)
+
+interface ApiProductsRouteChildren {
+  ApiProductsTrackRoute: typeof ApiProductsTrackRoute
+}
+
+const ApiProductsRouteChildren: ApiProductsRouteChildren = {
+  ApiProductsTrackRoute: ApiProductsTrackRoute,
+}
+
+const ApiProductsRouteWithChildren = ApiProductsRoute._addFileChildren(
+  ApiProductsRouteChildren,
 )
 
 interface ApiAdminProductsRouteChildren {
@@ -577,7 +628,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiCatalogRoute: ApiCatalogRoute,
-  ApiProductsRoute: ApiProductsRoute,
+  ApiProductsRoute: ApiProductsRouteWithChildren,
   ApiPublicCatalogRoute: ApiPublicCatalogRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiAdminAccountRoute: ApiAdminAccountRoute,
@@ -585,6 +636,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminPasswordResetRoute: ApiAdminPasswordResetRoute,
   ApiAdminProductsRoute: ApiAdminProductsRouteWithChildren,
   ApiAdminSessionRoute: ApiAdminSessionRoute,
+  ApiAdminUploadRoute: ApiAdminUploadRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

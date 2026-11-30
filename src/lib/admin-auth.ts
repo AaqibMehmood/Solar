@@ -1,5 +1,12 @@
 import "dotenv/config";
-import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  randomInt,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { list, put } from "@vercel/blob";
@@ -33,15 +40,22 @@ const loginAttempts = new Map<
 >();
 
 function getBlobToken() {
-  return process.env.BLOB_READ_WRITE_TOKEN || process.env.PUBLIC_BLOB_READ_WRITE_TOKEN;
+  return process.env["BLOB_READ_WRITE_TOKEN"] || process.env["PUBLIC_BLOB_READ_WRITE_TOKEN"];
 }
 
 function getSessionSecret() {
-  return (
-    process.env.ADMIN_SESSION_SECRET ||
-    process.env.ADMIN_PASSWORD ||
-    "reinvent-energies-fallback-session-secret"
-  );
+  return process.env["ADMIN_SESSION_SECRET"] || null;
+}
+
+export function getAdminAuthConfigWarning() {
+  if (!process.env["ADMIN_PASSWORD"]) {
+    return "Admin login is not configured. Set ADMIN_USERNAME and a strong ADMIN_PASSWORD on the server.";
+  }
+  const secret = getSessionSecret();
+  if (!secret || secret.length < 32) {
+    return "Set ADMIN_SESSION_SECRET to a unique random value of at least 32 characters.";
+  }
+  return null;
 }
 
 function hashPassword(password: string, salt: string) {
@@ -52,7 +66,7 @@ function encodeBase64UrlUtf8(input: string) {
   const bytes = new TextEncoder().encode(input);
   let binary = "";
   for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
+    binary += String.fromCharCode(bytes[i] ?? 0);
   }
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -113,14 +127,16 @@ async function readAdminAccount(): Promise<AdminAccount | null> {
   const existing = await readJsonFromStorage<AdminAccount>(CLOUD_ACCOUNT_PATH, ACCOUNT_FILE);
   if (existing) return existing;
 
-  const initialPassword = process.env.ADMIN_PASSWORD;
+  const initialPassword = process.env["ADMIN_PASSWORD"];
   if (!initialPassword) return null;
 
   const salt = randomBytes(32).toString("hex");
   const account: AdminAccount = {
-    username: process.env.ADMIN_USERNAME || "admin",
+    username: process.env["ADMIN_USERNAME"] || "admin",
     email:
-      process.env.ADMIN_RECOVERY_EMAIL || process.env.ADMIN_EMAIL || "aaqib.mehmood@gmail.com",
+      process.env["ADMIN_RECOVERY_EMAIL"] ||
+      process.env["ADMIN_EMAIL"] ||
+      "aaqib.mehmood@gmail.com",
     passwordHash: hashPassword(initialPassword, salt),
     salt,
   };
@@ -134,9 +150,9 @@ export async function getAdminAccountSummary() {
 }
 
 export async function verifyAdminCredentials(identifier: string, password: string) {
-  const envUsername = process.env.ADMIN_USERNAME || "admin";
-  const envEmail = process.env.ADMIN_RECOVERY_EMAIL || process.env.ADMIN_EMAIL;
-  const envPassword = process.env.ADMIN_PASSWORD;
+  const envUsername = process.env["ADMIN_USERNAME"] || "admin";
+  const envEmail = process.env["ADMIN_RECOVERY_EMAIL"] || process.env["ADMIN_EMAIL"];
+  const envPassword = process.env["ADMIN_PASSWORD"];
   const matchesEnvIdentifier =
     identifier.trim().toLowerCase() === envUsername.toLowerCase() ||
     Boolean(envEmail && identifier.trim().toLowerCase() === envEmail.toLowerCase());
@@ -204,7 +220,7 @@ export async function createEmailVerificationCode(targetEmail: string) {
   const now = Date.now();
   const state = (await readJsonFromStorage<VerificationState>(
     CLOUD_VERIFICATION_PATH,
-    VERIFICATION_FILE
+    VERIFICATION_FILE,
   )) ?? { codeHash: "", salt: "", expiresAt: 0, attemptsLeft: 0, sentAt: [] };
 
   const recentSends = state.sentAt.filter((sentAt) => now - sentAt < 15 * 60 * 1000);
@@ -232,7 +248,7 @@ export async function createEmailVerificationCode(targetEmail: string) {
 export async function verifyEmailCode(code: string, targetEmail: string) {
   const state = await readJsonFromStorage<VerificationState>(
     CLOUD_VERIFICATION_PATH,
-    VERIFICATION_FILE
+    VERIFICATION_FILE,
   );
   if (!state) return false;
 
@@ -265,13 +281,19 @@ export async function verifyEmailCode(code: string, targetEmail: string) {
 }
 
 export function createSession(role = "Super Admin") {
+  const secret = getSessionSecret();
+  if (!secret || secret.length < 32) {
+    throw new Error(
+      "Admin session security is not configured. Set ADMIN_SESSION_SECRET to at least 32 characters.",
+    );
+  }
   const payload = JSON.stringify({
     role,
     iat: Date.now(),
     exp: Date.now() + 1000 * 60 * 60 * 8,
   });
   const encoded = encodeBase64UrlUtf8(payload);
-  const sig = createHmac("sha256", getSessionSecret()).update(encoded).digest("base64url");
+  const sig = createHmac("sha256", secret).update(encoded).digest("base64url");
   return `${encoded}.${sig}`;
 }
 
@@ -280,13 +302,18 @@ export function invalidateAdminSessions() {
 }
 
 export function getSession(request: Request) {
+  const secret = getSessionSecret();
+  if (!secret || secret.length < 32) return null;
   const cookie = request.headers.get("cookie") || "";
   const match = cookie.match(/(?:^|;\s*)admin_session=([^;]+)/);
-  if (!match) return null;
-  const parts = match[1].split(".");
+  const token = match?.[1];
+  if (!token) return null;
+  const parts = token.split(".");
   if (parts.length !== 2) return null;
-  const [encoded, sig] = parts;
-  const expectedSig = createHmac("sha256", getSessionSecret()).update(encoded).digest("base64url");
+  const encoded = parts[0];
+  const sig = parts[1];
+  if (!encoded || !sig) return null;
+  const expectedSig = createHmac("sha256", secret).update(encoded).digest("base64url");
   if (sig !== expectedSig) return null;
 
   try {

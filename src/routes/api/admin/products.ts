@@ -12,7 +12,14 @@ export const Route = createFileRoute("/api/admin/products")({
       POST: async ({ request }) => {
         if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
         const body = await request.json();
-        return Response.json(await saveProduct(body as Parameters<typeof saveProduct>[0]));
+        try {
+          return Response.json(await saveProduct(body as Parameters<typeof saveProduct>[0]));
+        } catch (error) {
+          return Response.json(
+            { error: error instanceof Error ? error.message : "Unable to save product." },
+            { status: 503 },
+          );
+        }
       },
       PATCH: async ({ request }) => {
         if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -26,8 +33,15 @@ export const Route = createFileRoute("/api/admin/products")({
         store.products = store.products.map((product) =>
           body.ids?.includes(product.id) ? { ...product, ...body.changes } : product,
         );
-        await writeStore(store);
-        return Response.json({ updated: body.ids.length });
+        try {
+          await writeStore(store);
+          return Response.json({ updated: body.ids.length });
+        } catch (error) {
+          return Response.json(
+            { error: error instanceof Error ? error.message : "Unable to update products." },
+            { status: 503 },
+          );
+        }
       },
     },
   },

@@ -4,16 +4,25 @@ import {
   createSession,
   getLoginRateLimit,
   getSession,
+  getAdminAuthConfigWarning,
   recordLoginFailure,
   verifyAdminCredentials,
 } from "@/lib/admin-auth";
+import { getSupabaseServerConfigWarning } from "@/lib/supabase-server";
 
 export const Route = createFileRoute("/api/admin/session")({
   server: {
     handlers: {
       GET: async ({ request }) => {
         const session = getSession(request);
-        return Response.json({ authenticated: Boolean(session), role: session?.role });
+        return Response.json({
+          authenticated: Boolean(session),
+          role: session?.role,
+          warning:
+            [getSupabaseServerConfigWarning(), getAdminAuthConfigWarning()]
+              .filter(Boolean)
+              .join(" ") || null,
+        });
       },
       POST: async ({ request }) => {
         const body = (await request.json()) as {
@@ -35,7 +44,9 @@ export const Route = createFileRoute("/api/admin/session")({
             { status: 429, headers: { "retry-after": String(retryAfter) } },
           );
         }
-        if (!verifyAdminCredentials(identifier, body.password)) {
+        const authWarning = getAdminAuthConfigWarning();
+        if (authWarning) return Response.json({ error: authWarning }, { status: 503 });
+        if (!(await verifyAdminCredentials(identifier, body.password))) {
           recordLoginFailure(identifier);
           return Response.json({ error: "Invalid credentials." }, { status: 401 });
         }

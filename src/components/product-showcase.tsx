@@ -51,6 +51,14 @@ export function ProductShowcase({
     featuredLimit === undefined
       ? visibleProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize)
       : featuredProducts.slice(0, featuredLimit);
+  const mostSearchedProducts = [...products]
+    .filter((product) => (product.searchCount ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        (b.searchCount ?? 0) - (a.searchCount ?? 0) ||
+        (b.popularityScore ?? 0) - (a.popularityScore ?? 0),
+    )
+    .slice(0, 5);
 
   useEffect(() => {
     trackRef.current?.scrollTo({ left: 0 });
@@ -207,6 +215,40 @@ export function ProductShowcase({
             Browse all {products.length} products
           </Link>
         </div>
+      ) : null}
+      {featuredLimit !== undefined && mostSearchedProducts.length > 0 ? (
+        <section
+          className="mx-auto mt-20 max-w-7xl px-5 lg:px-8"
+          aria-labelledby="most-searched-title"
+        >
+          <div className="mb-7 text-center">
+            <p className="text-xs font-bold tracking-[0.18em] text-emerald-700 uppercase">
+              Trending now
+            </p>
+            <h2
+              id="most-searched-title"
+              className="mt-2 font-display text-2xl font-semibold text-slate-900 sm:text-3xl"
+            >
+              Most Searched Products
+            </h2>
+          </div>
+          <div className="grid auto-rows-fr grid-cols-1 gap-4 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 lg:gap-5">
+            {mostSearchedProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onView={() => {
+                  setSelectedProduct(product);
+                  setDetailQuantity(1);
+                }}
+                onAdd={() => {
+                  addItem(product);
+                  toast.success("Added to cart");
+                }}
+              />
+            ))}
+          </div>
+        </section>
       ) : null}
       <Dialog
         open={selectedProduct !== null}

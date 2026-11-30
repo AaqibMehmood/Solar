@@ -38,7 +38,14 @@ export const Route = createFileRoute("/api/admin/catalog")({
           action: "Updated brands, categories, or website settings",
           createdAt: new Date().toISOString(),
         });
-        await writeStore(store);
+        try {
+          await writeStore(store);
+        } catch (error) {
+          return Response.json(
+            { error: error instanceof Error ? error.message : "Unable to save catalog settings." },
+            { status: 503 },
+          );
+        }
         return Response.json({
           brands: store.brands,
           categories: store.categories,
