@@ -96,7 +96,7 @@ const emptyProduct: Partial<Product> = {
   stock: 0,
   lowStock: 5,
   alt: "",
-  image: "/mora-circuit/mora-aes-125-dc.webp",
+  image: "",
   gallery: [],
 };
 
@@ -1716,10 +1716,12 @@ export function AdminApp() {
                       const files = Array.from(input.files ?? []);
                       input.value = "";
                       if (!files.length) return;
-                      const currentImages = [editor.image, ...(editor.gallery ?? [])].filter(
-                        (url): url is string => Boolean(url),
-                      );
-                      const remaining = Math.max(0, 3 - currentImages.length);
+                      const currentImages = [
+                        editor.image || "",
+                        editor.gallery?.[0] || "",
+                        editor.gallery?.[1] || "",
+                      ];
+                      const remaining = currentImages.filter((url) => !url).length;
                       if (!remaining) {
                         toast.error("This product already has the maximum of three images.");
                         return;
@@ -1743,7 +1745,16 @@ export function AdminApp() {
                         if (!response.ok || !result.urls) {
                           throw new Error(result.error || "Image upload failed.");
                         }
-                        const images = [...currentImages, ...result.urls].slice(0, 3);
+                        const images = [...currentImages];
+                        let nextEmptySlot = 0;
+                        for (const url of result.urls) {
+                          while (nextEmptySlot < images.length && images[nextEmptySlot]) {
+                            nextEmptySlot += 1;
+                          }
+                          if (nextEmptySlot >= images.length) break;
+                          images[nextEmptySlot] = url;
+                          nextEmptySlot += 1;
+                        }
                         setEditor({
                           ...editor,
                           image: images[0] || "",
@@ -1789,7 +1800,7 @@ export function AdminApp() {
                         alt: editor.alt || editor.name || "Reinvent Energies product",
                       })
                     }
-                    placeholder="/mora-circuit/mora-aes-125-dc.webp"
+                    placeholder="Image URL or public path"
                     className="mt-2 h-11 w-full rounded-lg border px-3"
                   />
                 </label>
