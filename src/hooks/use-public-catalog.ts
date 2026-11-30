@@ -97,15 +97,28 @@ export function usePublicCatalog() {
     };
 
     void loadCatalog();
-    const channel = supabase
-      ?.channel("public-catalog-changes")
-      .on("postgres_changes", { event: "*", schema: "public", table: "products" }, loadCatalog)
-      .on("postgres_changes", { event: "*", schema: "public", table: "categories" }, loadCatalog)
-      .on("postgres_changes", { event: "*", schema: "public", table: "site_settings" }, loadCatalog)
-      .subscribe();
+    const channel = supabase?.channel("public-catalog-changes");
+    if (supabase && channel) {
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "products" },
+        loadCatalog,
+      );
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "categories" },
+        loadCatalog,
+      );
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "site_settings" },
+        loadCatalog,
+      );
+      channel.subscribe();
+    }
     return () => {
       active = false;
-      if (channel) void supabase?.removeChannel(channel);
+      if (supabase && channel) void supabase.removeChannel(channel);
     };
   }, []);
 
