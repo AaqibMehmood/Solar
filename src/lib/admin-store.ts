@@ -137,6 +137,34 @@ function slugify(value: string) {
     .replace(/^-|-$/g, "");
 }
 
+function buildUniqueCategorySlugs(
+  categories: { id: string; label: string }[],
+): Map<string, string> {
+  const used = new Set<string>();
+  const slugById = new Map<string, string>();
+
+  categories.forEach((category, index) => {
+    const base =
+      slugify(category.label) ||
+      slugify(category.id) ||
+      `category-${index + 1}`;
+    let candidate = base;
+    if (used.has(candidate)) {
+      const shortId = slugify(category.id).slice(0, 8) || String(index + 1);
+      candidate = `${base}-${shortId}`;
+      let counter = 2;
+      while (used.has(candidate)) {
+        candidate = `${base}-${shortId}-${counter}`;
+        counter += 1;
+      }
+    }
+    used.add(candidate);
+    slugById.set(category.id, candidate);
+  });
+
+  return slugById;
+}
+
 function seedProduct(product: (typeof productRecords)[number], index: number): AdminProduct {
   return {
     id: product.id,
@@ -348,11 +376,12 @@ export async function writeStore(store: Store) {
   );
   if (result.error) throw new Error(`Supabase product save failed: ${result.error.message}`);
 
+  const categorySlugs = buildUniqueCategorySlugs(store.categories);
   const categoryResult = await client.from("categories").upsert(
     store.categories.map((category, index) => ({
       id: category.id,
       name: category.label,
-      slug: slugify(category.label),
+      slug: categorySlugs.get(category.id) ?? `${slugify(category.label) || "category"}-${index + 1}`,
       subtitle: category.subtitle,
       sort_order: index,
       is_active: category.status === "active",
@@ -418,6 +447,17 @@ async function deleteMissingRows(
   const removedIds = (query.data ?? [])
     .map((row) => String((row as { id: string }).id))
     .filter((id) => !retainedIds.includes(id));
+
+  if (table === "categories" && removedIds.length > 0) {
+    const { error: unlinkError } = await client
+      .from("products")
+      .update({ category_id: null })
+      .in("category_id", removedIds);
+    if (unlinkError) {
+      throw new Error(`Supabase product category unassign failed: ${unlinkError.message}`);
+    }
+  }
+
   for (const id of removedIds) {
     const result = await client.from(table).delete().eq("id", id);
     if (result.error) throw new Error(`Supabase ${table} delete failed: ${result.error.message}`);
