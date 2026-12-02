@@ -2,7 +2,6 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { navigation, company, type Product } from "@/data/site";
-import { formatPrice } from "./cart-context";
 import { ProductImage } from "./product-image";
 import { MagneticButton } from "./ui/magnetic-button";
 import { CartDrawer } from "./cart-drawer";
@@ -16,13 +15,16 @@ export function Navbar() {
   const companyName = catalog?.settings.companyName || company.name;
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [productsMenuOpen, setProductsMenuOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeCompany, setActiveCompany] = useState<string | null>(null);
   const [activeProduct, setActiveProduct] = useState<string | null>(null);
+  const [productsExpanded, setProductsExpanded] = useState(false);
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(() => new Set());
   const [expandedCompanies, setExpandedCompanies] = useState<Set<string>>(() => new Set());
   const [expandedProducts, setExpandedProducts] = useState<Set<string>>(() => new Set());
   const closeTimer = useRef<number | null>(null);
+
   const headerCategories = useMemo(() => {
     if (!catalog) return [];
 
@@ -55,11 +57,13 @@ export function Navbar() {
           id: category.id,
           label: category.label,
           href: "/products" as const,
+          count: categoryProducts.length,
           companies: [...companies.values()].sort((a, b) => a.name.localeCompare(b.name)),
         },
       ];
     });
   }, [catalog]);
+
   const headerNavigation = navigation.filter((item) => item.label !== "Shop");
 
   const toggleExpanded = (
@@ -74,22 +78,27 @@ export function Navbar() {
     });
   };
 
-  const openCategoryMenu = (categoryId: string) => {
+  const openProductsMenu = () => {
     if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
     closeTimer.current = null;
-    setActiveCategory(categoryId);
-    const category = headerCategories.find((entry) => entry.id === categoryId);
-    const firstCompany = category?.companies[0];
-    setActiveCompany(firstCompany?.id ?? null);
-    setActiveProduct(firstCompany?.products[0]?.id ?? null);
+    setProductsMenuOpen(true);
+
+    const firstCat = activeCategory
+      ? headerCategories.find((c) => c.id === activeCategory) ?? headerCategories[0]
+      : headerCategories[0];
+    setActiveCategory(firstCat?.id ?? null);
+
+    const firstComp = activeCompany
+      ? firstCat?.companies.find((co) => co.id === activeCompany) ?? firstCat?.companies[0]
+      : firstCat?.companies[0];
+    setActiveCompany(firstComp?.id ?? null);
+    setActiveProduct(firstComp?.products[0]?.id ?? null);
   };
 
   const scheduleMenuClose = () => {
     if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => {
-      setActiveCategory(null);
-      setActiveCompany(null);
-      setActiveProduct(null);
+      setProductsMenuOpen(false);
       closeTimer.current = null;
     }, 180);
   };
@@ -174,10 +183,12 @@ export function Navbar() {
               }}
               onMouseLeave={scheduleMenuClose}
               onKeyDown={(event) => {
-                if (event.key === "Escape") scheduleMenuClose();
+                if (event.key === "Escape") {
+                  setProductsMenuOpen(false);
+                }
               }}
             >
-              <ul className="flex items-center gap-5 text-[0.82rem] font-medium">
+              <ul className="flex items-center gap-6 text-[0.82rem] font-medium">
                 {headerNavigation.map((item) => (
                   <Fragment key={item.label}>
                     <li>
@@ -185,52 +196,101 @@ export function Navbar() {
                         to={item.href}
                         activeOptions={{ exact: item.href === "/" }}
                         activeProps={{ className: "text-foreground" }}
-                        className="nav-link inline-block text-muted-foreground transition-colors duration-250 hover:text-foreground"
+                        className="nav-link inline-block whitespace-nowrap text-muted-foreground transition-colors duration-250 hover:text-foreground"
                       >
                         {item.label}
                       </Link>
                     </li>
-                    {item.label === "Services"
-                      ? headerCategories.map((category) => (
-                          <li key={category.id} onMouseEnter={() => openCategoryMenu(category.id)}>
-                            <Link
-                              to={category.href}
-                              aria-haspopup="true"
-                              aria-expanded={activeCategory === category.id}
-                              aria-controls="category-mega-menu"
-                              onFocus={() => openCategoryMenu(category.id)}
-                              className={cn(
-                                "nav-link inline-flex items-center gap-1 text-muted-foreground transition-colors duration-250 hover:text-foreground",
-                                activeCategory === category.id && "text-foreground",
-                              )}
-                            >
-                              {category.label}
-                              <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
-                            </Link>
-                          </li>
-                        ))
-                      : null}
+                    {item.label === "Services" ? (
+                      <li onMouseEnter={openProductsMenu}>
+                        <Link
+                          to="/products"
+                          aria-haspopup="true"
+                          aria-expanded={productsMenuOpen}
+                          aria-controls="category-mega-menu"
+                          onFocus={openProductsMenu}
+                          className={cn(
+                            "nav-link inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground transition-colors duration-250 hover:text-foreground",
+                            productsMenuOpen && "text-foreground",
+                          )}
+                        >
+                          Products
+                          <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+                        </Link>
+                      </li>
+                    ) : null}
                   </Fragment>
                 ))}
               </ul>
+
               <div
                 id="category-mega-menu"
-                aria-hidden={!selectedCategory}
+                aria-hidden={!productsMenuOpen}
                 className={cn(
-                  "absolute left-1/2 top-full z-50 w-[min(900px,calc(100vw-2rem))] -translate-x-1/2 pt-3 transition-[opacity,transform,visibility] duration-200 ease-out",
-                  selectedCategory
+                  "absolute left-1/2 top-full z-50 w-[min(960px,calc(100vw-2rem))] -translate-x-1/2 pt-3 transition-[opacity,transform,visibility] duration-200 ease-out",
+                  productsMenuOpen
                     ? "visible translate-y-0 opacity-100"
                     : "invisible -translate-y-1 opacity-0",
                 )}
               >
-                {selectedCategory ? (
-                  <div className="grid max-h-[min(430px,calc(100vh-7rem))] grid-cols-[210px_300px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-[0_24px_70px_-24px_rgb(0_0_0/0.35)]">
-                    <div className="overflow-y-auto p-5">
+                {productsMenuOpen ? (
+                  <div className="grid max-h-[min(460px,calc(100vh-7rem))] grid-cols-[240px_210px_270px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-[0_24px_70px_-24px_rgb(0_0_0/0.35)]">
+                    {/* Column 1: Categories */}
+                    <div className="overflow-y-auto p-4">
                       <p className="text-[10px] font-bold tracking-[0.2em] text-emerald-800 uppercase">
-                        Companies
+                        Categories ({headerCategories.length})
                       </p>
-                      <ul className="mt-3 space-y-1">
-                        {selectedCategory.companies.map((companyEntry) => (
+                      <ul className="mt-2.5 space-y-1">
+                        {headerCategories.map((category) => {
+                          const isSelected = selectedCategory?.id === category.id;
+                          return (
+                            <li key={category.id}>
+                              <button
+                                type="button"
+                                onMouseEnter={() => {
+                                  setActiveCategory(category.id);
+                                  const firstCo = category.companies[0];
+                                  setActiveCompany(firstCo?.id ?? null);
+                                  setActiveProduct(firstCo?.products[0]?.id ?? null);
+                                }}
+                                onFocus={() => {
+                                  setActiveCategory(category.id);
+                                  const firstCo = category.companies[0];
+                                  setActiveCompany(firstCo?.id ?? null);
+                                  setActiveProduct(firstCo?.products[0]?.id ?? null);
+                                }}
+                                aria-current={isSelected ? "true" : undefined}
+                                className={cn(
+                                  "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-emerald-50 hover:text-emerald-900",
+                                  isSelected && "bg-emerald-50 font-semibold text-emerald-900",
+                                )}
+                              >
+                                <span className="truncate">{category.label}</span>
+                                <span className="shrink-0 text-[11px] text-slate-400">
+                                  {category.count}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <Link
+                        to="/products"
+                        onClick={() => setProductsMenuOpen(false)}
+                        className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:text-emerald-950"
+                      >
+                        View all products
+                        <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+
+                    {/* Column 2: Brands / Companies */}
+                    <div className="overflow-y-auto border-l border-slate-100 p-4">
+                      <p className="text-[10px] font-bold tracking-[0.2em] text-emerald-800 uppercase">
+                        Brands
+                      </p>
+                      <ul className="mt-2.5 space-y-1">
+                        {(selectedCategory?.companies ?? []).map((companyEntry) => (
                           <li key={companyEntry.id}>
                             <button
                               type="button"
@@ -246,43 +306,40 @@ export function Navbar() {
                                 selectedCompany?.id === companyEntry.id ? "true" : undefined
                               }
                               className={cn(
-                                "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-emerald-50 hover:text-emerald-900",
+                                "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-emerald-50 hover:text-emerald-900",
                                 selectedCompany?.id === companyEntry.id &&
-                                  "bg-emerald-50 text-emerald-900",
+                                  "bg-emerald-50 font-semibold text-emerald-900",
                               )}
                             >
                               <span className="truncate">{companyEntry.name}</span>
-                              <span className="shrink-0 text-xs text-slate-400">
+                              <span className="shrink-0 text-[11px] text-slate-400">
                                 {companyEntry.products.length}
                               </span>
                             </button>
                           </li>
                         ))}
                       </ul>
-                      <Link
-                        to={selectedCategory.href}
-                        className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
-                      >
-                        View all {selectedCategory.label.toLowerCase()}
-                        <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                      </Link>
                     </div>
-                    <div className="overflow-y-auto border-l border-slate-100 p-5">
+
+                    {/* Column 3: Products */}
+                    <div className="overflow-y-auto border-l border-slate-100 p-4">
                       <p className="text-[10px] font-bold tracking-[0.2em] text-emerald-800 uppercase">
                         {selectedCompany?.name ?? "Products"}
                       </p>
                       {selectedCompany ? (
-                        <ul className="mt-3 space-y-1">
+                        <ul className="mt-2.5 space-y-1">
                           {selectedCompany.products.map((product) => (
                             <li key={product.id}>
                               <Link
                                 to="/products/$productId"
                                 params={{ productId: product.id }}
+                                onClick={() => setProductsMenuOpen(false)}
                                 onMouseEnter={() => setActiveProduct(product.id)}
                                 onFocus={() => setActiveProduct(product.id)}
                                 className={cn(
-                                  "block rounded-lg px-3 py-2.5 text-sm leading-snug text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-900",
-                                  activeProduct === product.id && "bg-emerald-50 text-emerald-900",
+                                  "block rounded-lg px-3 py-2 text-xs leading-snug text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-900",
+                                  activeProduct === product.id &&
+                                    "bg-emerald-50 font-medium text-emerald-900",
                                 )}
                               >
                                 {product.name}
@@ -292,16 +349,18 @@ export function Navbar() {
                         </ul>
                       ) : null}
                     </div>
-                    <div className="border-l border-slate-100 bg-slate-50/80 p-5">
+
+                    {/* Column 4: Preview */}
+                    <div className="border-l border-slate-100 bg-slate-50/80 p-4">
                       {selectedProduct ? (
                         <>
-                          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                          <p className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
                             Product preview
                           </p>
-                          <div className="mt-3 grid h-28 place-items-center overflow-hidden rounded-xl border border-slate-100 bg-white p-3">
+                          <div className="mt-2.5 grid h-28 place-items-center overflow-hidden rounded-xl border border-slate-100 bg-white p-3">
                             <ProductImage product={selectedProduct} />
                           </div>
-                          <p className="mt-3 line-clamp-2 text-sm font-semibold text-slate-900">
+                          <p className="mt-3 line-clamp-2 text-xs font-semibold text-slate-900">
                             {selectedProduct.name}
                           </p>
                           <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-slate-600">
@@ -310,15 +369,16 @@ export function Navbar() {
                           <Link
                             to="/products/$productId"
                             params={{ productId: selectedProduct.id }}
-                            className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+                            onClick={() => setProductsMenuOpen(false)}
+                            className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:text-emerald-950"
                           >
                             View product details
-                            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                            <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
                           </Link>
                         </>
                       ) : (
                         <p className="text-xs leading-relaxed text-slate-500">
-                          Browse products in {selectedCategory.label}.
+                          Browse categories and products.
                         </p>
                       )}
                     </div>
@@ -326,6 +386,7 @@ export function Navbar() {
                 ) : null}
               </div>
             </div>
+
             <MagneticButton href="/contact" className="hidden px-5 py-2.5 xl:inline-flex">
               Get Started
             </MagneticButton>
@@ -346,6 +407,7 @@ export function Navbar() {
         </nav>
       </header>
 
+      {/* Mobile Drawer */}
       <div
         className={cn(
           "section-dark fixed inset-0 z-60 flex flex-col overflow-y-auto bg-background/95 backdrop-blur-lg transition-opacity duration-250 ease-out xl:hidden",
@@ -381,6 +443,7 @@ export function Navbar() {
             ✕
           </button>
         </div>
+
         <ul className="flex min-h-0 flex-1 flex-col justify-start gap-2 overflow-y-auto px-8">
           {headerNavigation.map((item) => (
             <Fragment key={item.label}>
@@ -395,133 +458,166 @@ export function Navbar() {
                   {item.label}
                 </Link>
               </li>
-              {item.label === "Services"
-                ? headerCategories.map((category) => {
-                    const categoryExpanded = expandedCategories.has(category.id);
-                    return (
-                      <li key={category.id} className="border-b border-border/60 py-2">
-                        <div className="flex items-center gap-3">
-                          <Link
-                            to={category.href}
-                            onClick={() => setOpen(false)}
-                            className="flex-1 py-2 font-display text-2xl font-semibold transition-colors hover:text-primary"
-                          >
-                            {category.label}
-                          </Link>
-                          <button
-                            type="button"
-                            aria-label={`${categoryExpanded ? "Hide" : "Show"} ${category.label} companies`}
-                            aria-expanded={categoryExpanded}
-                            onClick={() => toggleExpanded(setExpandedCategories, category.id)}
-                            className="grid h-10 w-10 place-items-center rounded-full border border-border"
-                          >
-                            <ChevronDown
-                              aria-hidden="true"
-                              className={cn(
-                                "h-4 w-4 transition-transform",
-                                categoryExpanded && "rotate-180",
-                              )}
-                            />
-                          </button>
-                        </div>
-                        {categoryExpanded ? (
-                          <div className="max-h-[55vh] overflow-y-auto pb-3 pl-3">
-                            <ul className="space-y-2">
-                              {category.companies.map((companyEntry) => {
-                                const companyKey = `${category.id}:${companyEntry.id}`;
-                                const companyExpanded = expandedCompanies.has(companyKey);
-                                return (
-                                  <li key={companyKey}>
-                                    <button
-                                      type="button"
-                                      aria-expanded={companyExpanded}
-                                      onClick={() =>
-                                        toggleExpanded(setExpandedCompanies, companyKey)
-                                      }
-                                      className="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm font-semibold text-foreground hover:bg-white/10"
-                                    >
-                                      <span>{companyEntry.name}</span>
-                                      <ChevronDown
-                                        aria-hidden="true"
-                                        className={cn(
-                                          "h-4 w-4 shrink-0 transition-transform",
-                                          companyExpanded && "rotate-180",
-                                        )}
-                                      />
-                                    </button>
-                                    {companyExpanded ? (
-                                      <ul className="ml-3 border-l border-border/60 pl-3">
-                                        {companyEntry.products.map((product) => {
-                                          const productKey = `${companyKey}:${product.id}`;
-                                          const productExpanded = expandedProducts.has(productKey);
-                                          return (
-                                            <li
-                                              key={product.id}
-                                              className="border-b border-border/40 py-2"
-                                            >
-                                              <div className="flex items-center gap-2">
-                                                <Link
-                                                  to="/products/$productId"
-                                                  params={{ productId: product.id }}
-                                                  onClick={() => setOpen(false)}
-                                                  className="min-h-10 flex-1 py-2 text-sm text-muted-foreground hover:text-primary"
-                                                >
-                                                  {product.name}
-                                                </Link>
-                                                <button
-                                                  type="button"
-                                                  aria-label={`${productExpanded ? "Hide" : "Show"} preview for ${product.name}`}
-                                                  aria-expanded={productExpanded}
-                                                  onClick={() =>
-                                                    toggleExpanded(setExpandedProducts, productKey)
-                                                  }
-                                                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border"
-                                                >
-                                                  <ChevronDown
-                                                    aria-hidden="true"
-                                                    className={cn(
-                                                      "h-4 w-4 transition-transform",
-                                                      productExpanded && "rotate-180",
-                                                    )}
-                                                  />
-                                                </button>
-                                              </div>
-                                              {productExpanded ? (
-                                                <div className="flex items-center gap-3 py-2 pr-2">
-                                                  <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-1">
-                                                    <ProductImage product={product} />
-                                                  </span>
-                                                  <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-                                                    {product.summary}
-                                                  </p>
-                                                </div>
-                                              ) : null}
-                                            </li>
-                                          );
-                                        })}
-                                      </ul>
-                                    ) : null}
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                            <Link
-                              to={category.href}
-                              onClick={() => setOpen(false)}
-                              className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-primary"
-                            >
-                              View all {category.label}
-                              <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                            </Link>
-                          </div>
-                        ) : null}
-                      </li>
-                    );
-                  })
-                : null}
+
+              {item.label === "Services" ? (
+                <li className="border-b border-border/60 py-2">
+                  <div className="flex items-center gap-3">
+                    <Link
+                      to="/products"
+                      onClick={() => setOpen(false)}
+                      className="flex-1 py-2 font-display text-2xl font-semibold transition-colors hover:text-primary"
+                    >
+                      Products
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label={`${productsExpanded ? "Hide" : "Show"} product categories`}
+                      aria-expanded={productsExpanded}
+                      onClick={() => setProductsExpanded((prev) => !prev)}
+                      className="grid h-10 w-10 place-items-center rounded-full border border-border"
+                    >
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={cn(
+                          "h-4 w-4 transition-transform",
+                          productsExpanded && "rotate-180",
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  {productsExpanded ? (
+                    <div className="max-h-[55vh] overflow-y-auto pb-3 pl-3">
+                      <ul className="space-y-2">
+                        {headerCategories.map((category) => {
+                          const categoryExpanded = expandedCategories.has(category.id);
+                          return (
+                            <li key={category.id} className="border-b border-border/40 py-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  aria-expanded={categoryExpanded}
+                                  onClick={() => toggleExpanded(setExpandedCategories, category.id)}
+                                  className="flex min-h-10 flex-1 items-center justify-between gap-3 rounded-lg px-2 text-left text-sm font-semibold text-foreground hover:bg-white/10"
+                                >
+                                  <span className="truncate">{category.label}</span>
+                                  <ChevronDown
+                                    aria-hidden="true"
+                                    className={cn(
+                                      "h-4 w-4 shrink-0 transition-transform",
+                                      categoryExpanded && "rotate-180",
+                                    )}
+                                  />
+                                </button>
+                              </div>
+
+                              {categoryExpanded ? (
+                                <div className="mt-1 pl-2">
+                                  <ul className="space-y-2">
+                                    {category.companies.map((companyEntry) => {
+                                      const companyKey = `${category.id}:${companyEntry.id}`;
+                                      const companyExpanded = expandedCompanies.has(companyKey);
+                                      return (
+                                        <li key={companyKey}>
+                                          <button
+                                            type="button"
+                                            aria-expanded={companyExpanded}
+                                            onClick={() =>
+                                              toggleExpanded(setExpandedCompanies, companyKey)
+                                            }
+                                            className="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm font-medium text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                                          >
+                                            <span>{companyEntry.name}</span>
+                                            <ChevronDown
+                                              aria-hidden="true"
+                                              className={cn(
+                                                "h-4 w-4 shrink-0 transition-transform",
+                                                companyExpanded && "rotate-180",
+                                              )}
+                                            />
+                                          </button>
+                                          {companyExpanded ? (
+                                            <ul className="ml-3 border-l border-border/60 pl-3">
+                                              {companyEntry.products.map((product) => {
+                                                const productKey = `${companyKey}:${product.id}`;
+                                                const productExpanded =
+                                                  expandedProducts.has(productKey);
+                                                return (
+                                                  <li
+                                                    key={product.id}
+                                                    className="border-b border-border/40 py-2"
+                                                  >
+                                                    <div className="flex items-center gap-2">
+                                                      <Link
+                                                        to="/products/$productId"
+                                                        params={{ productId: product.id }}
+                                                        onClick={() => setOpen(false)}
+                                                        className="min-h-10 flex-1 py-2 text-sm text-muted-foreground hover:text-primary"
+                                                      >
+                                                        {product.name}
+                                                      </Link>
+                                                      <button
+                                                        type="button"
+                                                        aria-label={`${productExpanded ? "Hide" : "Show"} preview for ${product.name}`}
+                                                        aria-expanded={productExpanded}
+                                                        onClick={() =>
+                                                          toggleExpanded(
+                                                            setExpandedProducts,
+                                                            productKey,
+                                                          )
+                                                        }
+                                                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border"
+                                                      >
+                                                        <ChevronDown
+                                                          aria-hidden="true"
+                                                          className={cn(
+                                                            "h-4 w-4 transition-transform",
+                                                            productExpanded && "rotate-180",
+                                                          )}
+                                                        />
+                                                      </button>
+                                                    </div>
+                                                    {productExpanded ? (
+                                                      <div className="flex items-center gap-3 py-2 pr-2">
+                                                        <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-1">
+                                                          <ProductImage product={product} />
+                                                        </span>
+                                                        <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                                                          {product.summary}
+                                                        </p>
+                                                      </div>
+                                                    ) : null}
+                                                  </li>
+                                                );
+                                              })}
+                                            </ul>
+                                          ) : null}
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                  <Link
+                                    to="/products"
+                                    onClick={() => setOpen(false)}
+                                    className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-primary"
+                                  >
+                                    View all {category.label}
+                                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                                  </Link>
+                                </div>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ) : null}
+                </li>
+              ) : null}
             </Fragment>
           ))}
         </ul>
+
         <div className="px-8 pb-12 pt-6">
           <MagneticButton href="/contact" className="w-full" onClick={() => setOpen(false)}>
             Get Started
