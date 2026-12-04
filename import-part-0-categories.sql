@@ -207,7 +207,7 @@ INSERT INTO public.categories (id, name, slug, subtitle, sort_order, is_active, 
 VALUES ('g-n-e', 'GNE', 'g-n-e', 'GNE products', 69, true, NOW())
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, subtitle = EXCLUDED.subtitle;
 INSERT INTO public.categories (id, name, slug, subtitle, sort_order, is_active, created_at)
-VALUES ('goodwe', 'GoodWe', 'goodwe', 'GoodWe products', 70, true, NOW())
+VALUES ('goodwe', 'GoodWe : Brand', 'goodwe', 'GoodWe : Brand products', 70, true, NOW())
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, subtitle = EXCLUDED.subtitle;
 INSERT INTO public.categories (id, name, slug, subtitle, sort_order, is_active, created_at)
 VALUES ('goodwe-es-uniq-series', 'Goodwe ES Uniq Series', 'goodwe-es-uniq-series', 'Goodwe ES Uniq Series products', 71, true, NOW())

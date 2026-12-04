@@ -169,7 +169,7 @@ ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, subtitle = EXCLUDED.subtitl
       if (usedSlugs.has(slug)) slug = `${slug}-${p.id}`;
       usedSlugs.add(slug);
 
-      const images = (p.images || []).map((img) => img.src).filter(Boolean);
+      const images = (p.images || []).map((img) => img.src).filter(Boolean).slice(0, 3);
       const shortDesc = stripHtml(p.body_html).slice(0, 500) || p.title;
       const brandName = p.vendor || null;
       const sku = variant.sku || null;
@@ -215,6 +215,19 @@ ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, subtitle = EXCLUDED.subtitl
     console.log(`Saved ${fileName} (${slice.length} products)`);
     partNum++;
   }
+
+  let imgUpdateSql = `BEGIN;\n`;
+  let updatedCount = 0;
+  for (const p of allProducts) {
+    const images = (p.images || []).map((img) => img.src).filter(Boolean).slice(0, 3);
+    if (images.length > 0) {
+      imgUpdateSql += `UPDATE public.products SET images = ${sqlArray(images)}, alt = ${esc(p.title)} WHERE id = ${esc(String(p.id))};\n`;
+      updatedCount++;
+    }
+  }
+  imgUpdateSql += `COMMIT;\n`;
+  fs.writeFileSync('update-alladin-images.sql', imgUpdateSql, 'utf8');
+  console.log(`Saved update-alladin-images.sql (${updatedCount} products with images)`);
 
   console.log('ALL DONE!');
 }
