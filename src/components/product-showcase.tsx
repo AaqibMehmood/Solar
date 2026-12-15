@@ -36,21 +36,10 @@ export function ProductShowcase({
       : products.filter((product) => product.categoryId === selectedCategory);
   const pageSize = 24;
   const pageCount = Math.max(1, Math.ceil(visibleProducts.length / pageSize));
-  const categoryHighlights = productCategories.flatMap((category) => {
-    const product =
-      visibleProducts.find((entry) => entry.categoryId === category.id && entry.brandId) ??
-      visibleProducts.find((entry) => entry.categoryId === category.id);
-    return product ? [product] : [];
-  });
-  const highlightedIds = new Set(categoryHighlights.map((product) => product.id));
-  const featuredProducts = [
-    ...categoryHighlights,
-    ...visibleProducts.filter((product) => !highlightedIds.has(product.id)),
-  ];
   const pageProducts =
     featuredLimit === undefined
       ? visibleProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-      : featuredProducts.slice(0, featuredLimit);
+      : visibleProducts.slice(0, featuredLimit);
   const mostSearchedProducts = [...products]
     .filter((product) => (product.searchCount ?? 0) > 0)
     .sort(
@@ -113,7 +102,7 @@ export function ProductShowcase({
         <div
           aria-label="Filter products by category"
           role="group"
-          className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-slate-200 bg-slate-100 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex flex-wrap items-center gap-1.5 rounded-3xl border border-slate-200 bg-slate-100 p-1.5"
         >
           {categories.map((category) => {
             const count =
@@ -131,7 +120,7 @@ export function ProductShowcase({
                   setSelectedCategory(category.id);
                   setCurrentPage(1);
                 }}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                   isSelected
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-600 hover:text-slate-900"
