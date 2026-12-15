@@ -21,6 +21,8 @@ import {
 import { toast } from "sonner";
 import logoImage from "@/assets/logo.jpg";
 import { supabaseConfigWarning } from "@/lib/supabase";
+import { SmartProductFileImporter } from "@/components/admin/smart-product-file-importer";
+import type { ProductImportDraft } from "@/lib/universal-product-importer";
 
 type Product = {
   id: string;
@@ -30,6 +32,7 @@ type Product = {
   model?: string;
   sku?: string;
   summary: string;
+  description?: string;
   specs: string[];
   specifications: Record<string, string>;
   price?: number;
@@ -99,6 +102,19 @@ const emptyProduct: Partial<Product> = {
   image: "",
   gallery: [],
 };
+
+function parseImportedPrice(rawValue: string) {
+  if (
+    !rawValue.trim() ||
+    /price\s+on\s+call|call\s+for\s+price|contact\s+for\s+price/i.test(rawValue)
+  ) {
+    return undefined;
+  }
+  const numericValue = rawValue.replace(/,/g, "").replace(/[^\d.-]/g, "");
+  if (!numericValue) return undefined;
+  const value = Number(numericValue);
+  return Number.isFinite(value) && value >= 0 ? value : undefined;
+}
 
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -425,6 +441,70 @@ export function AdminApp() {
     );
     setSelected(new Set());
     toast.success("Selected products updated");
+  };
+
+  const autoFillImportedProduct = (draft: ProductImportDraft) => {
+    const price = parseImportedPrice(draft.regularPriceRaw);
+    const salePrice = parseImportedPrice(draft.dealPriceRaw);
+    const contactForPrice = /price\s+on\s+call|call\s+for\s+price|contact\s+for\s+price/i.test(
+      `${draft.regularPriceRaw} ${draft.dealPriceRaw}`,
+    );
+    const onDeal = !draft.onDealRaw || /^(true|yes|y|1|on|sale|deal)$/i.test(draft.onDealRaw);
+    setEditor({
+      ...emptyProduct,
+      name: draft.name,
+      alt: draft.name,
+      categoryId: draft.categoryId || categories[0]?.id || "solar-panels",
+      brandId: draft.brandId || null,
+      model: draft.model,
+      sku: draft.sku,
+      summary: draft.summary,
+      description: draft.description,
+      ...(price !== undefined ? { price } : {}),
+      ...(onDeal && salePrice !== undefined ? { salePrice } : {}),
+      contactForPrice,
+      showPrice: !contactForPrice,
+    });
+  };
+
+  const uploadImportedImage = async (file: File) => {
+    const formData = new FormData();
+    formData.append("files", file);
+    setUploadingImages(true);
+    try {
+      const response = await fetch("/api/admin/upload", { method: "POST", body: formData });
+      const result = (await response.json()) as { urls?: string[]; error?: string };
+      if (!response.ok || !result.urls?.[0]) {
+        throw new Error(result.error || "Image upload failed.");
+      }
+      return result.urls[0];
+    } finally {
+      setUploadingImages(false);
+    }
+  };
+
+  const bulkImportProducts = async (
+    drafts: ProductImportDraft[],
+    brandImages: Record<string, string>,
+  ) => {
+    const response = await fetch("/api/admin/products/import", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ drafts, brandImages }),
+    });
+    const result = (await response.json()) as {
+      products?: Product[];
+      imported?: number;
+      skipped?: number;
+      error?: string;
+    };
+    if (!response.ok || !result.products) {
+      throw new Error(result.error || "Bulk import failed.");
+    }
+    if (result.products.length) {
+      setProducts((current) => [...result.products!, ...current]);
+    }
+    return { imported: result.imported ?? 0, skipped: result.skipped ?? 0 };
   };
 
   const saveCatalog = async (
@@ -1548,6 +1628,31 @@ export function AdminApp() {
               </button>
             </div>
             <div className="space-y-7 p-5 sm:p-7">
+              <SmartProductFileImporter
+                brands={brands}
+                existingImages={[
+                  ...new Set(
+                    [
+                      ...products.flatMap((product) => [product.image, ...(product.gallery ?? [])]),
+                      ...brands.map((brand) => brand.logo || ""),
+                    ].filter(Boolean),
+                  ),
+                ]}
+                onAutoFillForm={autoFillImportedProduct}
+                onSingleImageChange={(image) =>
+                  setEditor((current) =>
+                    current
+                      ? {
+                          ...current,
+                          image,
+                          alt: current.alt || current.name || "Reinvent Energies product",
+                        }
+                      : current,
+                  )
+                }
+                onUploadImage={uploadImportedImage}
+                onBulkImport={bulkImportProducts}
+              />
               <section className="grid gap-4 sm:grid-cols-2">
                 <label className="sm:col-span-2 text-sm font-medium">
                   Product name
@@ -1618,6 +1723,15 @@ export function AdminApp() {
                     rows={3}
                     value={editor.summary || ""}
                     onChange={(event) => setEditor({ ...editor, summary: event.target.value })}
+                    className="mt-2 w-full resize-y rounded-lg border px-3 py-2"
+                  />
+                </label>
+                <label className="sm:col-span-2 text-sm font-medium">
+                  Full description
+                  <textarea
+                    rows={5}
+                    value={editor.description || ""}
+                    onChange={(event) => setEditor({ ...editor, description: event.target.value })}
                     className="mt-2 w-full resize-y rounded-lg border px-3 py-2"
                   />
                 </label>
