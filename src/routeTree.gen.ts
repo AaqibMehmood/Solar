@@ -36,6 +36,8 @@ import { Route as ApiAdminSessionRouteImport } from './routes/api/admin/session'
 import { Route as ApiAdminUploadRouteImport } from './routes/api/admin/upload'
 import { Route as ApiProductsTrackRouteImport } from './routes/api/products/track'
 import { Route as ApiAdminProductsProductIdRouteImport } from './routes/api/admin/products/$productId'
+import { Route as ApiAdminProductsImportRouteImport } from './routes/api/admin/products/import'
+import { Route as ApiAdminProductsParseRouteImport } from './routes/api/admin/products/parse'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -176,6 +178,16 @@ const ApiAdminProductsProductIdRoute =
     path: '/$productId',
     getParentRoute: () => ApiAdminProductsRoute,
   } as any)
+const ApiAdminProductsImportRoute = ApiAdminProductsImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => ApiAdminProductsRoute,
+} as any)
+const ApiAdminProductsParseRoute = ApiAdminProductsParseRouteImport.update({
+  id: '/parse',
+  path: '/parse',
+  getParentRoute: () => ApiAdminProductsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -205,6 +217,8 @@ export interface FileRoutesByFullPath {
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/products/track': typeof ApiProductsTrackRoute
   '/api/admin/products/$productId': typeof ApiAdminProductsProductIdRoute
+  '/api/admin/products/import': typeof ApiAdminProductsImportRoute
+  '/api/admin/products/parse': typeof ApiAdminProductsParseRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -234,6 +248,8 @@ export interface FileRoutesByTo {
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/products/track': typeof ApiProductsTrackRoute
   '/api/admin/products/$productId': typeof ApiAdminProductsProductIdRoute
+  '/api/admin/products/import': typeof ApiAdminProductsImportRoute
+  '/api/admin/products/parse': typeof ApiAdminProductsParseRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -264,6 +280,8 @@ export interface FileRoutesById {
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/products/track': typeof ApiProductsTrackRoute
   '/api/admin/products/$productId': typeof ApiAdminProductsProductIdRoute
+  '/api/admin/products/import': typeof ApiAdminProductsImportRoute
+  '/api/admin/products/parse': typeof ApiAdminProductsParseRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -295,6 +313,8 @@ export interface FileRouteTypes {
     | '/api/admin/upload'
     | '/api/products/track'
     | '/api/admin/products/$productId'
+    | '/api/admin/products/import'
+    | '/api/admin/products/parse'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -324,6 +344,8 @@ export interface FileRouteTypes {
     | '/api/admin/upload'
     | '/api/products/track'
     | '/api/admin/products/$productId'
+    | '/api/admin/products/import'
+    | '/api/admin/products/parse'
   id:
     | '__root__'
     | '/'
@@ -353,6 +375,8 @@ export interface FileRouteTypes {
     | '/api/admin/upload'
     | '/api/products/track'
     | '/api/admin/products/$productId'
+    | '/api/admin/products/import'
+    | '/api/admin/products/parse'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -573,6 +597,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminProductsProductIdRouteImport
       parentRoute: typeof ApiAdminProductsRoute
     }
+    '/api/admin/products/import': {
+      id: '/api/admin/products/import'
+      path: '/import'
+      fullPath: '/api/admin/products/import'
+      preLoaderRoute: typeof ApiAdminProductsImportRouteImport
+      parentRoute: typeof ApiAdminProductsRoute
+    }
+    '/api/admin/products/parse': {
+      id: '/api/admin/products/parse'
+      path: '/parse'
+      fullPath: '/api/admin/products/parse'
+      preLoaderRoute: typeof ApiAdminProductsParseRouteImport
+      parentRoute: typeof ApiAdminProductsRoute
+    }
   }
 }
 
@@ -602,10 +640,14 @@ const ApiProductsRouteWithChildren = ApiProductsRoute._addFileChildren(
 
 interface ApiAdminProductsRouteChildren {
   ApiAdminProductsProductIdRoute: typeof ApiAdminProductsProductIdRoute
+  ApiAdminProductsImportRoute: typeof ApiAdminProductsImportRoute
+  ApiAdminProductsParseRoute: typeof ApiAdminProductsParseRoute
 }
 
 const ApiAdminProductsRouteChildren: ApiAdminProductsRouteChildren = {
   ApiAdminProductsProductIdRoute: ApiAdminProductsProductIdRoute,
+  ApiAdminProductsImportRoute: ApiAdminProductsImportRoute,
+  ApiAdminProductsParseRoute: ApiAdminProductsParseRoute,
 }
 
 const ApiAdminProductsRouteWithChildren =
