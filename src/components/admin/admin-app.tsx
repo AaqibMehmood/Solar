@@ -898,6 +898,34 @@ export function AdminApp() {
             </>
           ) : null}
 
+          {active === "products" ? (
+            <SmartProductFileImporter
+              brands={brands}
+              existingImages={[
+                ...new Set(
+                  [
+                    ...products.flatMap((product) => [product.image, ...(product.gallery ?? [])]),
+                    ...brands.map((brand) => brand.logo || ""),
+                  ].filter(Boolean),
+                ),
+              ]}
+              onAutoFillForm={autoFillImportedProduct}
+              onSingleImageChange={(image) =>
+                setEditor((current) =>
+                  current
+                    ? {
+                        ...current,
+                        image,
+                        alt: current.alt || current.name || "Reinvent Energies product",
+                      }
+                    : current,
+                )
+              }
+              onUploadImage={uploadImportedImage}
+              onBulkImport={bulkImportProducts}
+            />
+          ) : null}
+
           {active === "products" || active === "inventory" ? (
             <section className="rounded-2xl border border-slate-200 bg-white">
               <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
@@ -1628,31 +1656,6 @@ export function AdminApp() {
               </button>
             </div>
             <div className="space-y-7 p-5 sm:p-7">
-              <SmartProductFileImporter
-                brands={brands}
-                existingImages={[
-                  ...new Set(
-                    [
-                      ...products.flatMap((product) => [product.image, ...(product.gallery ?? [])]),
-                      ...brands.map((brand) => brand.logo || ""),
-                    ].filter(Boolean),
-                  ),
-                ]}
-                onAutoFillForm={autoFillImportedProduct}
-                onSingleImageChange={(image) =>
-                  setEditor((current) =>
-                    current
-                      ? {
-                          ...current,
-                          image,
-                          alt: current.alt || current.name || "Reinvent Energies product",
-                        }
-                      : current,
-                  )
-                }
-                onUploadImage={uploadImportedImage}
-                onBulkImport={bulkImportProducts}
-              />
               <section className="grid gap-4 sm:grid-cols-2">
                 <label className="sm:col-span-2 text-sm font-medium">
                   Product name
